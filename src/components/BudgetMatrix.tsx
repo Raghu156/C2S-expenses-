@@ -127,6 +127,12 @@ export function BudgetMatrix({
                   <td className="py-2.5 px-3 font-semibold text-slate-900 align-top">
                     <span className="text-slate-400 mr-1">{head.code}.</span>
                     {head.name}
+                    {ht.additionalSanctioned > 0 && (
+                      <div className="mt-0.5 text-[10px] font-medium text-blue-700">
+                        +{formatCurrency(ht.additionalSanctioned, showLakhs)}{' '}
+                        revised
+                      </div>
+                    )}
                   </td>
 
                   {PROJECT_YEARS.map((y: ProjectYear) => {
@@ -149,6 +155,12 @@ export function BudgetMatrix({
                             {formatCurrency(cell.effectiveAllocation, showLakhs)}
                           </span>
                         </div>
+                        {cell.additionalSanctioned > 0 && (
+                          <div className="text-[10px] font-medium text-blue-700">
+                            ({formatCurrency(cell.sanctioned, showLakhs)} +{' '}
+                            {formatCurrency(cell.additionalSanctioned, showLakhs)})
+                          </div>
+                        )}
                         {netDiv !== 0 && (
                           <div
                             className={`text-[10px] font-medium ${
@@ -191,9 +203,18 @@ export function BudgetMatrix({
                     <div className="text-[11px] text-slate-500">
                       Sanct:{' '}
                       <span className="font-semibold text-slate-900">
-                        {formatCurrency(ht.sanctioned, showLakhs)}
+                        {formatCurrency(
+                          ht.sanctioned + ht.additionalSanctioned,
+                          showLakhs
+                        )}
                       </span>
                     </div>
+                    {ht.additionalSanctioned > 0 && (
+                      <div className="text-[10px] font-medium text-blue-700">
+                        ({formatCurrency(ht.sanctioned, showLakhs)} +{' '}
+                        {formatCurrency(ht.additionalSanctioned, showLakhs)})
+                      </div>
+                    )}
                     <div className="text-[11px] text-slate-500">
                       Spent:{' '}
                       <span className="font-semibold text-slate-900">
@@ -238,6 +259,15 @@ export function BudgetMatrix({
                 <div className="text-[11px] text-slate-700">
                   Outlay:{' '}
                   {formatCurrency(summary.grandTotal.sanctioned, showLakhs)}
+                </div>
+                <div className="text-[10px] font-medium text-blue-700">
+                  ({formatCurrency(summary.grandTotal.baseSanctioned, showLakhs)}{' '}
+                  +{' '}
+                  {formatCurrency(
+                    summary.grandTotal.additionalSanctioned,
+                    showLakhs
+                  )}
+                  )
                 </div>
                 <div className="text-[11px] text-slate-700">
                   Spent: {formatCurrency(summary.grandTotal.spent, showLakhs)}

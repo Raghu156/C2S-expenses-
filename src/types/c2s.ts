@@ -14,6 +14,7 @@ export interface BudgetHeadDefinition {
   code: string;
   name: string;
   sanctioned: Record<ProjectYear, number>;
+  additionalSanctioned?: Record<ProjectYear, number>;
 }
 
 export type PartyType = 'Vendor' | 'Beneficiary';
@@ -52,11 +53,21 @@ export interface GrantRelease {
   remarks?: string;
 }
 
+export interface GrantReturn {
+  id: string;
+  fromYear: 1 | 2 | 3 | 4;
+  date: string; // YYYY-MM-DD
+  ref: string; // PFMS / Challan / Refund Ref
+  amount: number; // Exact integer Rupees (INR)
+  remarks?: string;
+}
+
 export interface ProjectSettings {
   projectTitle: string;
   institution: string;
   labName: string;
   principalInvestigator: string;
+  coInvestigator: string;
   sanctionOrderNo: string;
   activeYear: ProjectYear;
   financialYears: Record<ProjectYear, string>;
@@ -65,6 +76,7 @@ export interface ProjectSettings {
 export interface C2SProjectData {
   settings: ProjectSettings;
   releases: GrantRelease[];
+  returns: GrantReturn[];
   diversions: FundDiversion[];
   expenses: Expense[];
 }
@@ -73,6 +85,7 @@ export interface MatrixCell {
   headId: BudgetHeadId;
   year: ProjectYear;
   sanctioned: number;
+  additionalSanctioned: number;
   divertedIn: number;
   divertedOut: number;
   effectiveAllocation: number;

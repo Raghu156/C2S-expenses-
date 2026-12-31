@@ -28,7 +28,7 @@ export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
     21
   );
   doc.text(
-    `Principal Investigator: ${settings.principalInvestigator}  |  Sanction Ref: ${settings.sanctionOrderNo}  |  Generated: ${formatDateDisplay(
+    `Principal Investigator: ${settings.principalInvestigator}  |  Co-CI: ${settings.coInvestigator}  |  Sanction Ref: ${settings.sanctionOrderNo}  |  Generated: ${formatDateDisplay(
       new Date().toISOString().slice(0, 10)
     )}`,
     14,
@@ -37,10 +37,18 @@ export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
 
   // Summary strip
   doc.setFontSize(9);
+  const returnedNote =
+    matrix.totalReturned > 0
+      ? ` (Returned: ${formatPDFINR(matrix.totalReturned)})`
+      : '';
   doc.text(
-    `Total Sanctioned: ${formatPDFINR(matrix.grandTotal.sanctioned)}   |   Total Released: ${formatPDFINR(
+    `Total Sanctioned: ${formatPDFINR(matrix.grandTotal.sanctioned)} (${formatPDFINR(
+      matrix.grandTotal.baseSanctioned
+    )} + ${formatPDFINR(
+      matrix.grandTotal.additionalSanctioned
+    )} Addl. Manpower)   |   Net Released: ${formatPDFINR(
       matrix.totalReleased
-    )}   |   Total Expenditure: ${formatPDFINR(
+    )}${returnedNote}   |   Total Expenditure: ${formatPDFINR(
       matrix.grandTotal.spent
     )}   |   Remaining Outlay: ${formatPDFINR(matrix.grandTotal.remaining)}`,
     14,
@@ -63,7 +71,11 @@ export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
       )}\n${formatPDFINR(c.remaining)}`;
     });
     const ht = matrix.headTotals[head.id];
-    const totalCell = `${formatPDFINR(ht.sanctioned)}\n${formatPDFINR(
+    const sanctLabel =
+      ht.additionalSanctioned > 0
+        ? `${formatPDFINR(ht.sanctioned)} + ${formatPDFINR(ht.additionalSanctioned)}`
+        : formatPDFINR(ht.sanctioned);
+    const totalCell = `${sanctLabel}\n${formatPDFINR(
       ht.spent
     )}\n${formatPDFINR(ht.remaining)}`;
     return [`${head.code}. ${head.name}`, ...rowCells, totalCell];
@@ -77,7 +89,9 @@ export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
         yt.spent
       )}\n${formatPDFINR(yt.remaining)}`;
     }),
-    `${formatPDFINR(matrix.grandTotal.sanctioned)}\n${formatPDFINR(
+    `${formatPDFINR(matrix.grandTotal.baseSanctioned)} + ${formatPDFINR(
+      matrix.grandTotal.additionalSanctioned
+    )}\n${formatPDFINR(
       matrix.grandTotal.spent
     )}\n${formatPDFINR(matrix.grandTotal.remaining)}`,
   ];
@@ -215,7 +229,7 @@ export function exportUtilizationCertificatePDF(
   doc.setFontSize(9.5);
   doc.text(`Project Title: ${settings.projectTitle}`, 14, 38);
   doc.text(`Implementing Lab & Institution: ${settings.labName}`, 14, 44);
-  doc.text(`Principal Investigator: ${settings.principalInvestigator}`, 14, 50);
+  doc.text(`Principal Investigator: ${settings.principalInvestigator}  |  Co-CI: ${settings.coInvestigator}`, 14, 50);
   doc.text(`Sanction Order Reference: ${settings.sanctionOrderNo}`, 14, 56);
   doc.text(
     `Assessment Period: Project Year ${selectedYear} (FY ${fyLabel})`,
@@ -343,7 +357,7 @@ export function exportExpenseVoucherPDF(
   doc.text(`${settings.labName} — ${settings.projectTitle}`, 105, 24, {
     align: 'center',
   });
-  doc.text(`PI: ${settings.principalInvestigator}`, 105, 29, {
+  doc.text(`PI: ${settings.principalInvestigator}  |  Co-CI: ${settings.coInvestigator}`, 105, 29, {
     align: 'center',
   });
 

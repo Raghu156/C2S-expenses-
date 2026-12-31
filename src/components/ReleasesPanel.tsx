@@ -1,37 +1,73 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { MatrixSummary } from '@/lib/budget-engine';
 import {
+  ADDITIONAL_MANPOWER_APPROVAL,
+  BASE_SUBSEQUENT_RELEASES_CAP,
+  BUDGET_HEADS,
   FIRST_RELEASE_AMOUNT,
   SUBSEQUENT_RELEASES_CAP,
   TOTAL_SANCTIONED_OUTLAY,
 } from '@/lib/constants';
 import { formatCurrency, formatDateDisplay } from '@/lib/format';
-import { GrantRelease } from '@/types/c2s';
+import { GrantRelease, GrantReturn, ProjectSettings } from '@/types/c2s';
 
 interface ReleasesPanelProps {
   releases: GrantRelease[];
-  totalReleased: number;
+  returns: GrantReturn[];
+  summary: MatrixSummary;
+  settings: ProjectSettings;
   showLakhs: boolean;
   onAddRelease: (release: Omit<GrantRelease, 'id'>) => void;
   onDeleteRelease: (id: string) => void;
+  onReturnUnspent: (payload: {
+    fromYear: 1 | 2 | 3 | 4;
+    date: string;
+    ref: string;
+    amount: number;
+    remarks?: string;
+    carryForwardToNextYear: boolean;
+  }) => void;
+  onDeleteReturn: (id: string) => void;
 }
 
 export function ReleasesPanel({
   releases,
-  totalReleased,
+  returns,
+  summary,
+  settings,
   showLakhs,
   onAddRelease,
   onDeleteRelease,
+  onReturnUnspent,
+  onDeleteReturn,
 }: ReleasesPanelProps) {
-  const [expanded, setExpanded] = useState(false);
+  const { totalReleased, grossReleased, totalReturned } = summary;
+  const defaultReturnYear = (
+    settings.activeYear < 5 ? settings.activeYear : 4
+  ) as 1 | 2 | 3 | 4;
+
+  const [expanded, setExpanded] = useState(true);
   const [adding, setAdding] = useState(false);
+  const [returning, setReturning] = useState(false);
+
   const [trancheLabel, setTrancheLabel] = useState('2nd Release');
   const [sanctionOrderRef, setSanctionOrderRef] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [amount, setAmount] = useState('');
   const [remarks, setRemarks] = useState('');
+
+  const [returnYear, setReturnYear] = useState<1 | 2 | 3 | 4>(defaultReturnYear);
+  const [returnDate, setReturnDate] = useState(
+    new Date().toISOString().slice(0, 10)
+  );
+  const [returnRef, setReturnRef] = useState('');
+  const [returnAmount, setReturnAmount] = useState(() =>
+    String(Math.max(0, summary.yearTotals[defaultReturnYear].remaining))
+  );
+  const [carryForward, setCarryForward] = useState(true);
 
   const subsequentReleased = Math.max(0, totalReleased - FIRST_RELEASE_AMOUNT);
   const remainingToRelease = Math.max(0, TOTAL_SANCTIONED_OUTLAY - totalReleased);
@@ -39,6 +75,26 @@ export function ReleasesPanel({
     100,
     Math.round((totalReleased / TOTAL_SANCTIONED_OUTLAY) * 100)
   );
+
+  const handleReturnYearChange = (y: 1 | 2 | 3 | 4) => {
+    setReturnYear(y);
+    setReturnAmount(String(Math.max(0, summary.yearTotals[y].remaining)));
+  };
+
+  const handleReturnSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedAmount = Math.round(Number(returnAmount));
+    if (!parsedAmount || parsedAmount <= 0) return;
+    onReturnUnspent({
+      fromYear: returnYear,
+      date: returnDate,
+      ref: returnRef.trim() || 'PFMS / MeitY Refund',
+      amount: parsedAmount,
+      carryForwardToNextYear: carryForward,
+    });
+    setReturnRef('');
+    setReturning(false);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,19 +131,31 @@ export function ReleasesPanel({
           </button>
           <span className="text-xs text-slate-500">
             1st Release: {formatCurrency(FIRST_RELEASE_AMOUNT, showLakhs)} •
-            Subsequent Cap: {formatCurrency(SUBSEQUENT_RELEASES_CAP, showLakhs)}
+            Subsequent Cap: {formatCurrency(BASE_SUBSEQUENT_RELEASES_CAP, showLakhs)}{' '}
+            + {formatCurrency(ADDITIONAL_MANPOWER_APPROVAL, showLakhs)}
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 text-xs">
             <span className="text-slate-600">
-              Released:{' '}
+              Net Released:{' '}
               <strong className="text-slate-900 tabular-nums">
                 {formatCurrency(totalReleased, showLakhs)}
               </strong>{' '}
               ({progressPct}%)
             </span>
+            {totalReturned > 0 && (
+              <>
+                <span className="text-slate-300">|</span>
+                <span className="text-amber-700">
+                  Returned:{' '}
+                  <strong className="tabular-nums">
+                    {formatCurrency(totalReturned, showLakhs)}
+                  </strong>
+                </span>
+              </>
+            )}
             <span className="text-slate-300">|</span>
             <span className="text-slate-600">
               Pending:{' '}
@@ -101,6 +169,23 @@ export function ReleasesPanel({
             type="button"
             onClick={() => {
               setExpanded(true);
+              setAdding(false);
+              setReturnAmount(
+                String(Math.max(0, summary.yearTotals[returnYear].remaining))
+              );
+              setReturning((v) => !v);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-900 rounded hover:bg-amber-100"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Return Unspent
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded(true);
+              setReturning(false);
               setAdding((v) => !v);
             }}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded hover:bg-slate-800"
@@ -123,11 +208,155 @@ export function ReleasesPanel({
 
       {expanded && (
         <div className="border-t border-slate-200 px-4 py-3 space-y-3 bg-slate-50/60">
+          {returning && (
+            <form
+              onSubmit={handleReturnSubmit}
+              className="bg-white border border-amber-200 rounded-md p-3 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900">
+                    Return Unspent Balance to MeitY
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Unspent balance returned to MeitY is deducted from net
+                    released cash and can be carried forward to the next year
+                    for combined re-release.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Unspent From Year
+                  </label>
+                  <select
+                    value={returnYear}
+                    onChange={(e) =>
+                      handleReturnYearChange(
+                        Number(e.target.value) as 1 | 2 | 3 | 4
+                      )
+                    }
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white"
+                  >
+                    {([1, 2, 3, 4] as const).map((y) => (
+                      <option key={y} value={y}>
+                        Year {y} ({settings.financialYears[y]}) — Bal:{' '}
+                        {formatCurrency(
+                          summary.yearTotals[y].remaining,
+                          showLakhs
+                        )}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    PFMS / Refund Ref
+                  </label>
+                  <input
+                    type="text"
+                    value={returnRef}
+                    onChange={(e) => setReturnRef(e.target.value)}
+                    placeholder="PFMS / Challan No."
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Return Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={returnDate}
+                    onChange={(e) => setReturnDate(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Amount Returned (₹ INR)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    step={1}
+                    value={returnAmount}
+                    onChange={(e) => setReturnAmount(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded tabular-nums"
+                  />
+                </div>
+                <div className="flex items-end gap-2">
+                  <button
+                    type="submit"
+                    className="flex-1 py-1.5 px-3 bg-amber-700 text-white text-xs font-semibold rounded hover:bg-amber-800"
+                  >
+                    Record Return
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReturning(false)}
+                    className="py-1.5 px-3 bg-white border border-slate-300 text-slate-700 text-xs font-medium rounded hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={carryForward}
+                  onChange={(e) => setCarryForward(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+                <span>
+                  Also carry forward Year {returnYear} unspent head balances to
+                  Year {returnYear + 1} in the Budget Matrix (to be released
+                  together with Year {returnYear + 1} fund)
+                </span>
+              </label>
+
+              {carryForward && (
+                <div className="text-[11px] text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded border border-slate-200 flex flex-wrap gap-x-3 gap-y-1">
+                  {BUDGET_HEADS.filter(
+                    (h) => summary.cells[h.id][returnYear].remaining > 0
+                  ).map((h) => (
+                    <span key={h.id}>
+                      {h.name}:{' '}
+                      <strong className="text-slate-700 tabular-nums">
+                        {formatCurrency(
+                          summary.cells[h.id][returnYear].remaining,
+                          showLakhs
+                        )}
+                      </strong>
+                    </span>
+                  ))}
+                  {BUDGET_HEADS.every(
+                    (h) => summary.cells[h.id][returnYear].remaining <= 0
+                  ) && <span>No positive head balances to carry forward.</span>}
+                </div>
+              )}
+            </form>
+          )}
+
           {adding && (
             <form
               onSubmit={handleSubmit}
-              className="bg-white border border-slate-200 rounded-md p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+              className="bg-white border border-slate-200 rounded-md p-3 space-y-2"
             >
+              {totalReturned > 0 && (
+                <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5">
+                  Note: {formatCurrency(totalReturned, showLakhs)} has been
+                  returned to MeitY. Enter the full combined tranche released by
+                  MeitY (Next Year Fund + Returned Unspent); Net Released will
+                  automatically deduct the returned amount.
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Tranche Label
@@ -195,6 +424,7 @@ export function ReleasesPanel({
                   Cancel
                 </button>
               </div>
+              </div>
             </form>
           )}
 
@@ -242,15 +472,61 @@ export function ReleasesPanel({
                     </td>
                   </tr>
                 ))}
+                {returns.map((ret) => (
+                  <tr key={ret.id} className="bg-amber-50/40">
+                    <td className="py-2 pr-3 font-semibold text-amber-900">
+                      Returned to MeitY (Y{ret.fromYear} Unspent → Y
+                      {ret.fromYear + 1})
+                    </td>
+                    <td className="py-2 px-3 text-slate-600 tabular-nums">
+                      {formatDateDisplay(ret.date)}
+                    </td>
+                    <td className="py-2 px-3 text-slate-600">{ret.ref}</td>
+                    <td className="py-2 px-3 text-right font-semibold text-amber-700 tabular-nums">
+                      -{formatCurrency(ret.amount, showLakhs)}
+                    </td>
+                    <td className="py-2 pl-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onDeleteReturn(ret.id)}
+                        title="Remove return record"
+                        className="p-1 text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-          <div className="text-[11px] text-slate-500">
-            Subsequent releases recorded:{' '}
-            <strong className="tabular-nums">
-              {formatCurrency(subsequentReleased, showLakhs)}
-            </strong>{' '}
-            of {formatCurrency(SUBSEQUENT_RELEASES_CAP, showLakhs)} cap.
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div>
+              Gross Released:{' '}
+              <strong className="tabular-nums text-slate-700">
+                {formatCurrency(grossReleased, showLakhs)}
+              </strong>
+              {totalReturned > 0 && (
+                <>
+                  {' '}
+                  • Returned to MeitY:{' '}
+                  <strong className="tabular-nums text-amber-700">
+                    -{formatCurrency(totalReturned, showLakhs)}
+                  </strong>
+                </>
+              )}{' '}
+              • Net Effective Released:{' '}
+              <strong className="tabular-nums text-slate-900">
+                {formatCurrency(totalReleased, showLakhs)}
+              </strong>
+            </div>
+            <div>
+              Subsequent net releases:{' '}
+              <strong className="tabular-nums">
+                {formatCurrency(subsequentReleased, showLakhs)}
+              </strong>{' '}
+              of {formatCurrency(SUBSEQUENT_RELEASES_CAP, showLakhs)} cap.
+            </div>
           </div>
         </div>
       )}

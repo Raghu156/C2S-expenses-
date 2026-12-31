@@ -1,4 +1,10 @@
-import { BUDGET_HEADS, PROJECT_YEARS, TOTAL_SANCTIONED_OUTLAY } from '@/lib/constants';
+import {
+  ADDITIONAL_MANPOWER_APPROVAL,
+  BASE_SANCTIONED_OUTLAY,
+  BUDGET_HEADS,
+  PROJECT_YEARS,
+  TOTAL_SANCTIONED_OUTLAY,
+} from '@/lib/constants';
 import {
   BudgetHeadId,
   C2SProjectData,
@@ -12,6 +18,7 @@ export interface MatrixSummary {
     BudgetHeadId,
     {
       sanctioned: number;
+      additionalSanctioned: number;
       divertedIn: number;
       divertedOut: number;
       effectiveAllocation: number;
@@ -23,6 +30,7 @@ export interface MatrixSummary {
     ProjectYear,
     {
       sanctioned: number;
+      additionalSanctioned: number;
       divertedIn: number;
       divertedOut: number;
       effectiveAllocation: number;
@@ -31,11 +39,15 @@ export interface MatrixSummary {
     }
   >;
   grandTotal: {
+    baseSanctioned: number;
+    additionalSanctioned: number;
     sanctioned: number;
     effectiveAllocation: number;
     spent: number;
     remaining: number;
   };
+  grossReleased: number;
+  totalReturned: number;
   totalReleased: number;
   availableReleasedCash: number;
   currentYearSpent: number;
@@ -46,16 +58,17 @@ export function computeBudgetMatrix(data: C2SProjectData): MatrixSummary {
   const cells = {} as Record<BudgetHeadId, Record<ProjectYear, MatrixCell>>;
   const headTotals = {} as MatrixSummary['headTotals'];
   const yearTotals = {
-    1: { sanctioned: 0, divertedIn: 0, divertedOut: 0, effectiveAllocation: 0, spent: 0, remaining: 0 },
-    2: { sanctioned: 0, divertedIn: 0, divertedOut: 0, effectiveAllocation: 0, spent: 0, remaining: 0 },
-    3: { sanctioned: 0, divertedIn: 0, divertedOut: 0, effectiveAllocation: 0, spent: 0, remaining: 0 },
-    4: { sanctioned: 0, divertedIn: 0, divertedOut: 0, effectiveAllocation: 0, spent: 0, remaining: 0 },
-    5: { sanctioned: 0, divertedIn: 0, divertedOut: 0, effectiveAllocation: 0, spent: 0, remaining: 0 },
+    1: { sanctioned: 0, additionalSanctioned: 0, divertedIn: 0, divertedOut: 0, effectiveAllocation: 0, spent: 0, remaining: 0 },
+    2: { sanctioned: 0, additionalSanctioned: 0, divertedIn: 0, divertedOut: 0, effectiveAllocation: 0, spent: 0, remaining: 0 },
+    3: { sanctioned: 0, additionalSanctioned: 0, divertedIn: 0, divertedOut: 0, effectiveAllocation: 0, spent: 0, remaining: 0 },
+    4: { sanctioned: 0, additionalSanctioned: 0, divertedIn: 0, divertedOut: 0, effectiveAllocation: 0, spent: 0, remaining: 0 },
+    5: { sanctioned: 0, additionalSanctioned: 0, divertedIn: 0, divertedOut: 0, effectiveAllocation: 0, spent: 0, remaining: 0 },
   };
 
   for (const head of BUDGET_HEADS) {
     cells[head.id] = {} as Record<ProjectYear, MatrixCell>;
     let hSanctioned = 0;
+    let hAddl = 0;
     let hDivIn = 0;
     let hDivOut = 0;
     let hEffective = 0;
@@ -63,13 +76,15 @@ export function computeBudgetMatrix(data: C2SProjectData): MatrixSummary {
 
     for (const year of PROJECT_YEARS) {
       const sanctioned = head.sanctioned[year];
+      const additionalSanctioned = head.additionalSanctioned?.[year] ?? 0;
       const divertedIn = data.diversions
         .filter((d) => d.headId === head.id && d.toYear === year)
         .reduce((acc, d) => acc + d.amount, 0);
       const divertedOut = data.diversions
         .filter((d) => d.headId === head.id && d.fromYear === year)
         .reduce((acc, d) => acc + d.amount, 0);
-      const effectiveAllocation = sanctioned + divertedIn - divertedOut;
+      const effectiveAllocation =
+        sanctioned + additionalSanctioned + divertedIn - divertedOut;
 
       const spent = data.expenses
         .filter((e) => e.headId === head.id && e.year === year)
@@ -86,6 +101,7 @@ export function computeBudgetMatrix(data: C2SProjectData): MatrixSummary {
         headId: head.id,
         year,
         sanctioned,
+        additionalSanctioned,
         divertedIn,
         divertedOut,
         effectiveAllocation,
@@ -95,12 +111,14 @@ export function computeBudgetMatrix(data: C2SProjectData): MatrixSummary {
       };
 
       hSanctioned += sanctioned;
+      hAddl += additionalSanctioned;
       hDivIn += divertedIn;
       hDivOut += divertedOut;
       hEffective += effectiveAllocation;
       hSpent += spent;
 
       yearTotals[year].sanctioned += sanctioned;
+      yearTotals[year].additionalSanctioned += additionalSanctioned;
       yearTotals[year].divertedIn += divertedIn;
       yearTotals[year].divertedOut += divertedOut;
       yearTotals[year].effectiveAllocation += effectiveAllocation;
@@ -110,6 +128,7 @@ export function computeBudgetMatrix(data: C2SProjectData): MatrixSummary {
 
     headTotals[head.id] = {
       sanctioned: hSanctioned,
+      additionalSanctioned: hAddl,
       divertedIn: hDivIn,
       divertedOut: hDivOut,
       effectiveAllocation: hEffective,
@@ -124,7 +143,9 @@ export function computeBudgetMatrix(data: C2SProjectData): MatrixSummary {
     0
   );
 
-  const totalReleased = data.releases.reduce((acc, r) => acc + r.amount, 0);
+  const grossReleased = data.releases.reduce((acc, r) => acc + r.amount, 0);
+  const totalReturned = (data.returns ?? []).reduce((acc, r) => acc + r.amount, 0);
+  const totalReleased = grossReleased - totalReturned;
   const availableReleasedCash = totalReleased - totalSpent;
 
   const activeYear = data.settings.activeYear;
@@ -139,11 +160,15 @@ export function computeBudgetMatrix(data: C2SProjectData): MatrixSummary {
     headTotals,
     yearTotals,
     grandTotal: {
+      baseSanctioned: BASE_SANCTIONED_OUTLAY,
+      additionalSanctioned: ADDITIONAL_MANPOWER_APPROVAL,
       sanctioned: TOTAL_SANCTIONED_OUTLAY,
       effectiveAllocation: totalEffective,
       spent: totalSpent,
       remaining: totalEffective - totalSpent,
     },
+    grossReleased,
+    totalReturned,
     totalReleased,
     availableReleasedCash,
     currentYearSpent,

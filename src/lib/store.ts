@@ -3,7 +3,7 @@ import { INITIAL_PROJECT_DATA } from '@/lib/constants';
 import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { C2SProjectData } from '@/types/c2s';
 
-const LOCAL_STORAGE_KEY = 'c2s_edcsd_pmec_project_v1';
+const LOCAL_STORAGE_KEY = 'c2s_edcsd_pmec_project_v3';
 const FIRESTORE_COLLECTION = 'c2s_projects';
 const FIRESTORE_DOC_ID = 'edcsd_pmec_c2s';
 
@@ -69,6 +69,7 @@ export function normalizeProjectData(
     releases: Array.isArray(partial.releases)
       ? partial.releases
       : INITIAL_PROJECT_DATA.releases,
+    returns: Array.isArray(partial.returns) ? partial.returns : [],
     diversions: Array.isArray(partial.diversions) ? partial.diversions : [],
     expenses: Array.isArray(partial.expenses) ? partial.expenses : [],
   };

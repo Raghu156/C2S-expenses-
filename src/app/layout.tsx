@@ -4,7 +4,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'C2S Expense Tracker — EDCSD Lab, PMEC Berhampur',
   description:
-    'MeitY Chips to Startup (C2S) Grant & Expense Tracker for EDCSD Lab, PMEC Berhampur (PI: Dr. Raghunandan Swain)',
+    'MeitY Chips to Startup (C2S) Grant & Expense Tracker for EDCSD Lab, PMEC Berhampur (PI: Dr. Raghunandan Swain, Co-CI: Dr. Dinesh Kumar Dash)',
 };
 
 export default function RootLayout({

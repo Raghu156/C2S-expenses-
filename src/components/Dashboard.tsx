@@ -5,10 +5,15 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   CheckCircle2,
   Cloud,
+  FileSpreadsheet,
   FileText,
   HardDrive,
+  Landmark,
+  LayoutDashboard,
   LogOut,
+  Receipt,
   Settings,
+  TableProperties,
   X,
 } from 'lucide-react';
 import { AuthGate } from '@/components/AuthGate';
@@ -22,7 +27,7 @@ import {
 } from '@/components/ReportsAndSettingsModal';
 import { SummaryCards } from '@/components/SummaryCards';
 import { computeBudgetMatrix } from '@/lib/budget-engine';
-import { INITIAL_PROJECT_DATA, PROJECT_YEARS } from '@/lib/constants';
+import { BUDGET_HEADS, INITIAL_PROJECT_DATA, PROJECT_YEARS } from '@/lib/constants';
 import {
   exportExpenseVoucherPDF,
   exportStatementOfExpenditurePDF,
@@ -40,6 +45,7 @@ import {
   Expense,
   FundDiversion,
   GrantRelease,
+  GrantReturn,
   ProjectSettings,
   ProjectYear,
 } from '@/types/c2s';
@@ -48,6 +54,25 @@ function generateId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+type DashboardMenuId =
+  | 'fund_status'
+  | 'releases'
+  | 'matrix'
+  | 'expenses'
+  | 'reports';
+
+const DASHBOARD_MENU_ITEMS: {
+  id: DashboardMenuId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'fund_status', label: 'Fund Status', icon: LayoutDashboard },
+  { id: 'releases', label: 'Grant Releases', icon: Landmark },
+  { id: 'matrix', label: 'Budget Matrix', icon: TableProperties },
+  { id: 'expenses', label: 'Expense Ledger', icon: Receipt },
+  { id: 'reports', label: 'Reports & Exports', icon: FileSpreadsheet },
+];
+
 export function Dashboard() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured);
@@ -55,6 +80,7 @@ export function Dashboard() {
   const [dataLoaded, setDataLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const [activeMenu, setActiveMenu] = useState<DashboardMenuId>('fund_status');
   const [showLakhs, setShowLakhs] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [divertTarget, setDivertTarget] = useState<{
@@ -225,6 +251,59 @@ export function Dashboard() {
     void persistData(next);
   };
 
+  const handleReturnUnspent = (payload: {
+    fromYear: 1 | 2 | 3 | 4;
+    date: string;
+    ref: string;
+    amount: number;
+    remarks?: string;
+    carryForwardToNextYear: boolean;
+  }) => {
+    const now = new Date().toISOString();
+    const newReturn: GrantReturn = {
+      id: generateId('ret'),
+      fromYear: payload.fromYear,
+      date: payload.date,
+      ref: payload.ref,
+      amount: payload.amount,
+      remarks: payload.remarks,
+    };
+
+    const newDiversions: FundDiversion[] = [];
+    if (payload.carryForwardToNextYear) {
+      const toYear = (payload.fromYear + 1) as 2 | 3 | 4 | 5;
+      for (const head of BUDGET_HEADS) {
+        const remaining = summary.cells[head.id][payload.fromYear].remaining;
+        if (remaining > 0) {
+          newDiversions.push({
+            id: generateId('div'),
+            headId: head.id,
+            fromYear: payload.fromYear,
+            toYear,
+            amount: remaining,
+            reason: `Unspent Y${payload.fromYear} balance returned to MeitY & carried forward to Y${toYear} for combined release`,
+            createdAt: now,
+          });
+        }
+      }
+    }
+
+    const next: C2SProjectData = {
+      ...data,
+      returns: [...(data.returns ?? []), newReturn],
+      diversions: [...newDiversions, ...data.diversions],
+    };
+    void persistData(next);
+  };
+
+  const handleDeleteReturn = (id: string) => {
+    const next = {
+      ...data,
+      returns: (data.returns ?? []).filter((r) => r.id !== id),
+    };
+    void persistData(next);
+  };
+
   const handleSaveSettings = (settings: ProjectSettings) => {
     void persistData({ ...data, settings });
   };
@@ -246,14 +325,21 @@ export function Dashboard() {
               <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                 C2S Expense Tracker
               </h1>
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                MeitY Grant ₹65.19L
+              <span
+                className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200"
+                title="Base Sanctioned Outlay ₹65.19L + Additional Manpower Approval ₹4.35L = ₹69.54L"
+              >
+                MeitY Grant ₹65.19L + ₹4.35L
               </span>
             </div>
             <p className="text-xs text-slate-600">
               {data.settings.labName} • PI:{' '}
               <strong className="font-semibold text-slate-800">
                 {data.settings.principalInvestigator}
+              </strong>{' '}
+              • Co-CI:{' '}
+              <strong className="font-semibold text-slate-800">
+                {data.settings.coInvestigator}
               </strong>
             </p>
           </div>
@@ -339,53 +425,100 @@ export function Dashboard() {
         </div>
       </header>
 
-      {/* Main Single-Flow Workspace */}
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
+      {/* Main 20:80 Two-Panel Workspace */}
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1">
         {!dataLoaded && isFirebaseConfigured ? (
           <div className="py-12 text-center text-sm text-slate-500">
             Loading grant ledger from Firestore...
           </div>
         ) : (
-          <>
-            <SummaryCards
-              summary={summary}
-              settings={data.settings}
-              showLakhs={showLakhs}
-            />
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-5 items-start">
+            {/* Left Panel (20%): Navigation Menu */}
+            <aside className="md:col-span-1 bg-white border border-slate-200 rounded-lg shadow-xs p-2 md:sticky md:top-20">
+              <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Menu
+              </div>
+              <nav className="space-y-1">
+                {DASHBOARD_MENU_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeMenu === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveMenu(item.id)}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-md transition-colors text-left ${
+                        isActive
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                      }`}
+                    >
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? 'text-white' : 'text-slate-500'
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </aside>
 
-            <ReleasesPanel
-              releases={data.releases}
-              totalReleased={summary.totalReleased}
-              showLakhs={showLakhs}
-              onAddRelease={handleAddRelease}
-              onDeleteRelease={handleDeleteRelease}
-            />
+            {/* Right Panel (80%): Active Section Details */}
+            <div className="md:col-span-4 min-w-0 space-y-5">
+              {activeMenu === 'fund_status' && (
+                <SummaryCards
+                  summary={summary}
+                  settings={data.settings}
+                  showLakhs={showLakhs}
+                />
+              )}
 
-            <BudgetMatrix
-              summary={summary}
-              settings={data.settings}
-              diversions={data.diversions}
-              showLakhs={showLakhs}
-              onOpenDivert={(headId, fromYear, maxAmount) =>
-                setDivertTarget({ headId, fromYear, maxAmount })
-              }
-              onDeleteDiversion={handleDeleteDiversion}
-            />
+              {activeMenu === 'releases' && (
+                <ReleasesPanel
+                  releases={data.releases}
+                  returns={data.returns ?? []}
+                  summary={summary}
+                  settings={data.settings}
+                  showLakhs={showLakhs}
+                  onAddRelease={handleAddRelease}
+                  onDeleteRelease={handleDeleteRelease}
+                  onReturnUnspent={handleReturnUnspent}
+                  onDeleteReturn={handleDeleteReturn}
+                />
+              )}
 
-            <ExpenseSection
-              expenses={data.expenses}
-              summary={summary}
-              settings={data.settings}
-              showLakhs={showLakhs}
-              onSaveExpense={handleSaveExpense}
-              onDeleteExpense={handleDeleteExpense}
-              onPrintVoucher={(exp, serialNo) =>
-                exportExpenseVoucherPDF(data, exp, serialNo)
-              }
-            />
+              {activeMenu === 'matrix' && (
+                <BudgetMatrix
+                  summary={summary}
+                  settings={data.settings}
+                  diversions={data.diversions}
+                  showLakhs={showLakhs}
+                  onOpenDivert={(headId, fromYear, maxAmount) =>
+                    setDivertTarget({ headId, fromYear, maxAmount })
+                  }
+                  onDeleteDiversion={handleDeleteDiversion}
+                />
+              )}
 
-            <ReportsBar data={data} />
-          </>
+              {activeMenu === 'expenses' && (
+                <ExpenseSection
+                  expenses={data.expenses}
+                  summary={summary}
+                  settings={data.settings}
+                  showLakhs={showLakhs}
+                  onSaveExpense={handleSaveExpense}
+                  onDeleteExpense={handleDeleteExpense}
+                  onPrintVoucher={(exp, serialNo) =>
+                    exportExpenseVoucherPDF(data, exp, serialNo)
+                  }
+                />
+              )}
+
+              {activeMenu === 'reports' && <ReportsBar data={data} />}
+            </div>
+          </div>
         )}
       </main>
 

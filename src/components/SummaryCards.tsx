@@ -24,7 +24,11 @@ export function SummaryCards({
   );
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <section className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-bold text-slate-900">Fund Status</h2>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {/* Card 1: Total Sanctioned & Released */}
       <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-xs">
         <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -33,8 +37,17 @@ export function SummaryCards({
         <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
           {formatCurrency(summary.grandTotal.sanctioned, showLakhs)}
         </div>
+        <div className="mt-1 text-[11px] font-medium text-blue-700 tabular-nums">
+          {formatCurrency(summary.grandTotal.baseSanctioned, showLakhs)} +{' '}
+          {formatCurrency(summary.grandTotal.additionalSanctioned, showLakhs)}{' '}
+          <span className="text-slate-500 font-normal">(Addl. Manpower)</span>
+        </div>
         <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-          <span className="text-slate-600">Total Released ({releasedPct}%)</span>
+          <span className="text-slate-600">
+            {summary.totalReturned > 0
+              ? `Net Released (${releasedPct}%)`
+              : `Total Released (${releasedPct}%)`}
+          </span>
           <span className="font-semibold text-emerald-700 tabular-nums">
             {formatCurrency(summary.totalReleased, showLakhs)}
           </span>
@@ -102,6 +115,7 @@ export function SummaryCards({
           </span>
         </div>
       </div>
-    </div>
+      </div>
+    </section>
   );
 }

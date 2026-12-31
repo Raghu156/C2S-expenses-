@@ -96,7 +96,7 @@ export function AuthGate({ user, loading, children }: AuthGateProps) {
               C2S Expense Tracker
             </h1>
             <p className="text-xs text-slate-500">
-              EDCSD Lab, PMEC Berhampur • PI: Dr. Raghunandan Swain
+              EDCSD Lab, PMEC Berhampur • PI: Dr. Raghunandan Swain • Co-CI: Dr. Dinesh Kumar Dash
             </p>
           </div>
         </div>
