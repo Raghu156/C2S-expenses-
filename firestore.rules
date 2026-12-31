@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Replace 'REPLACE_WITH_ADMIN_UID' with Dr. Raghunandan Swain's Firebase Auth UID
+    // before deploying to production, or use custom claims / email check.
+    function isAuthorizedAdmin() {
+      return request.auth != null &&
+        request.auth.uid == 'REPLACE_WITH_ADMIN_UID';
+    }
+
+    match /c2s_projects/{projectId} {
+      allow read, write: if isAuthorizedAdmin();
+
+      match /{subcollection}/{docId} {
+        allow read, write: if isAuthorizedAdmin();
+      }
+    }
+  }
+}

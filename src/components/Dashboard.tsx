@@ -1,0 +1,475 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import {
+  CheckCircle2,
+  Cloud,
+  FileText,
+  HardDrive,
+  LogOut,
+  Settings,
+  X,
+} from 'lucide-react';
+import { AuthGate } from '@/components/AuthGate';
+import { BudgetMatrix } from '@/components/BudgetMatrix';
+import { DivertModal } from '@/components/DivertModal';
+import { ExpenseSection } from '@/components/ExpenseSection';
+import { ReleasesPanel } from '@/components/ReleasesPanel';
+import {
+  ReportsBar,
+  SettingsModal,
+} from '@/components/ReportsAndSettingsModal';
+import { SummaryCards } from '@/components/SummaryCards';
+import { computeBudgetMatrix } from '@/lib/budget-engine';
+import { INITIAL_PROJECT_DATA, PROJECT_YEARS } from '@/lib/constants';
+import {
+  exportExpenseVoucherPDF,
+  exportStatementOfExpenditurePDF,
+} from '@/lib/exports';
+import { auth, isFirebaseConfigured } from '@/lib/firebase';
+import {
+  loadFirestoreProjectData,
+  loadLocalProjectData,
+  saveFirestoreProjectData,
+  saveLocalProjectData,
+} from '@/lib/store';
+import {
+  BudgetHeadId,
+  C2SProjectData,
+  Expense,
+  FundDiversion,
+  GrantRelease,
+  ProjectSettings,
+  ProjectYear,
+} from '@/types/c2s';
+
+function generateId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function Dashboard() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured);
+  const [data, setData] = useState<C2SProjectData>(INITIAL_PROJECT_DATA);
+  const [dataLoaded, setDataLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const [showLakhs, setShowLakhs] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [divertTarget, setDivertTarget] = useState<{
+    headId: BudgetHeadId;
+    fromYear: 1 | 2 | 3 | 4;
+    maxAmount: number;
+  } | null>(null);
+
+  const [postUpdateToast, setPostUpdateToast] = useState<{
+    expense: Expense;
+    serialNo: number;
+    actionLabel: string;
+  } | null>(null);
+
+  // Auth listener when Firebase is configured
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      setAuthLoading(false);
+      return;
+    }
+    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
+  // Load project data
+  useEffect(() => {
+    let active = true;
+    async function init() {
+      if (isFirebaseConfigured) {
+        if (!user) return;
+        const loaded = await loadFirestoreProjectData();
+        if (active) {
+          setData(loaded);
+          setDataLoaded(true);
+        }
+      } else {
+        const loaded = loadLocalProjectData();
+        if (active) {
+          setData(loaded);
+          setDataLoaded(true);
+        }
+      }
+    }
+    init();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const persistData = async (next: C2SProjectData) => {
+    setData(next);
+    setSaving(true);
+    try {
+      if (isFirebaseConfigured) {
+        await saveFirestoreProjectData(next);
+      } else {
+        saveLocalProjectData(next);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const summary = useMemo(() => computeBudgetMatrix(data), [data]);
+
+  const handleSaveExpense = (
+    payload: Omit<Expense, 'id' | 'createdAt' | 'updatedAt'>,
+    editingId?: string
+  ) => {
+    const now = new Date().toISOString();
+    let updatedExpenses: Expense[];
+    let savedExpense: Expense;
+
+    if (editingId) {
+      const existing = data.expenses.find((e) => e.id === editingId);
+      savedExpense = {
+        ...payload,
+        id: editingId,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      };
+      updatedExpenses = data.expenses.map((e) =>
+        e.id === editingId ? savedExpense : e
+      );
+    } else {
+      savedExpense = {
+        ...payload,
+        id: generateId('exp'),
+        createdAt: now,
+        updatedAt: now,
+      };
+      updatedExpenses = [savedExpense, ...data.expenses];
+    }
+
+    const next = { ...data, expenses: updatedExpenses };
+    void persistData(next);
+
+    const sorted = [...updatedExpenses].sort((a, b) =>
+      b.date.localeCompare(a.date)
+    );
+    const serialNo =
+      sorted.findIndex((e) => e.id === savedExpense.id) + 1 || 1;
+    setPostUpdateToast({
+      expense: savedExpense,
+      serialNo,
+      actionLabel: editingId ? 'Expense updated' : 'Expense recorded',
+    });
+  };
+
+  const handleDeleteExpense = (id: string) => {
+    const next = {
+      ...data,
+      expenses: data.expenses.filter((e) => e.id !== id),
+    };
+    void persistData(next);
+  };
+
+  const handleConfirmDiversion = (amount: number, reason: string) => {
+    if (!divertTarget) return;
+    const diversion: FundDiversion = {
+      id: generateId('div'),
+      headId: divertTarget.headId,
+      fromYear: divertTarget.fromYear,
+      toYear: (divertTarget.fromYear + 1) as 2 | 3 | 4 | 5,
+      amount,
+      reason,
+      createdAt: new Date().toISOString(),
+    };
+    const next = {
+      ...data,
+      diversions: [diversion, ...data.diversions],
+    };
+    void persistData(next);
+    setDivertTarget(null);
+  };
+
+  const handleDeleteDiversion = (id: string) => {
+    if (
+      !window.confirm(
+        'Revert this fund diversion? Effective allocations will recalculate immediately.'
+      )
+    ) {
+      return;
+    }
+    const next = {
+      ...data,
+      diversions: data.diversions.filter((d) => d.id !== id),
+    };
+    void persistData(next);
+  };
+
+  const handleAddRelease = (rel: Omit<GrantRelease, 'id'>) => {
+    const next = {
+      ...data,
+      releases: [...data.releases, { ...rel, id: generateId('rel') }],
+    };
+    void persistData(next);
+  };
+
+  const handleDeleteRelease = (id: string) => {
+    const next = {
+      ...data,
+      releases: data.releases.filter((r) => r.id !== id),
+    };
+    void persistData(next);
+  };
+
+  const handleSaveSettings = (settings: ProjectSettings) => {
+    void persistData({ ...data, settings });
+  };
+
+  const handleActiveYearChange = (year: ProjectYear) => {
+    void persistData({
+      ...data,
+      settings: { ...data.settings, activeYear: year },
+    });
+  };
+
+  const content = (
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      {/* Top Header */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                C2S Expense Tracker
+              </h1>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                MeitY Grant ₹65.19L
+              </span>
+            </div>
+            <p className="text-xs text-slate-600">
+              {data.settings.labName} • PI:{' '}
+              <strong className="font-semibold text-slate-800">
+                {data.settings.principalInvestigator}
+              </strong>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Sync Mode Pill */}
+            <div
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+                isFirebaseConfigured
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}
+              title={
+                isFirebaseConfigured
+                  ? 'Synced with Firebase Firestore'
+                  : 'Firebase env not configured — saving in browser localStorage'
+              }
+            >
+              {isFirebaseConfigured ? (
+                <Cloud className="w-3 h-3" />
+              ) : (
+                <HardDrive className="w-3 h-3" />
+              )}
+              {saving
+                ? 'Saving...'
+                : isFirebaseConfigured
+                ? 'Cloud Sync'
+                : 'Local Mode'}
+            </div>
+
+            {/* Active Year Selector */}
+            <div className="inline-flex items-center border border-slate-300 rounded-md bg-white overflow-hidden">
+              <span className="px-2 py-1 text-[11px] font-semibold text-slate-500 bg-slate-50 border-r border-slate-300">
+                Active
+              </span>
+              <select
+                value={data.settings.activeYear}
+                onChange={(e) =>
+                  handleActiveYearChange(Number(e.target.value) as ProjectYear)
+                }
+                className="px-2 py-1 text-xs font-semibold text-slate-800 bg-white focus:outline-none"
+              >
+                {PROJECT_YEARS.map((y) => (
+                  <option key={y} value={y}>
+                    Y{y} ({data.settings.financialYears[y]})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Currency Toggle: INR vs Lakhs */}
+            <button
+              type="button"
+              onClick={() => setShowLakhs((v) => !v)}
+              className="px-2.5 py-1 text-xs font-semibold border border-slate-300 rounded-md bg-white text-slate-800 hover:bg-slate-50"
+              title="Toggle currency display between exact INR and Lakhs"
+            >
+              Unit: {showLakhs ? 'Lakhs (L)' : '₹ INR'}
+            </button>
+
+            {/* Settings & Backup */}
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold border border-slate-300 rounded-md bg-white text-slate-800 hover:bg-slate-50"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              Settings
+            </button>
+
+            {isFirebaseConfigured && user && (
+              <button
+                type="button"
+                onClick={() => auth?.signOut()}
+                title={`Signed in as ${user.email}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold border border-slate-300 rounded-md bg-white text-slate-700 hover:bg-slate-50"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sign Out
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Single-Flow Workspace */}
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
+        {!dataLoaded && isFirebaseConfigured ? (
+          <div className="py-12 text-center text-sm text-slate-500">
+            Loading grant ledger from Firestore...
+          </div>
+        ) : (
+          <>
+            <SummaryCards
+              summary={summary}
+              settings={data.settings}
+              showLakhs={showLakhs}
+            />
+
+            <ReleasesPanel
+              releases={data.releases}
+              totalReleased={summary.totalReleased}
+              showLakhs={showLakhs}
+              onAddRelease={handleAddRelease}
+              onDeleteRelease={handleDeleteRelease}
+            />
+
+            <BudgetMatrix
+              summary={summary}
+              settings={data.settings}
+              diversions={data.diversions}
+              showLakhs={showLakhs}
+              onOpenDivert={(headId, fromYear, maxAmount) =>
+                setDivertTarget({ headId, fromYear, maxAmount })
+              }
+              onDeleteDiversion={handleDeleteDiversion}
+            />
+
+            <ExpenseSection
+              expenses={data.expenses}
+              summary={summary}
+              settings={data.settings}
+              showLakhs={showLakhs}
+              onSaveExpense={handleSaveExpense}
+              onDeleteExpense={handleDeleteExpense}
+              onPrintVoucher={(exp, serialNo) =>
+                exportExpenseVoucherPDF(data, exp, serialNo)
+              }
+            />
+
+            <ReportsBar data={data} />
+          </>
+        )}
+      </main>
+
+      {/* Modals */}
+      {divertTarget && (
+        <DivertModal
+          headId={divertTarget.headId}
+          fromYear={divertTarget.fromYear}
+          maxAmount={divertTarget.maxAmount}
+          financialYears={data.settings.financialYears}
+          onClose={() => setDivertTarget(null)}
+          onConfirm={handleConfirmDiversion}
+        />
+      )}
+
+      {settingsOpen && (
+        <SettingsModal
+          data={data}
+          onClose={() => setSettingsOpen(false)}
+          onSaveSettings={handleSaveSettings}
+          onImportData={(imported) => void persistData(imported)}
+        />
+      )}
+
+      {/* Post-Update Toast with Quick PDF Buttons */}
+      {postUpdateToast && (
+        <div className="fixed bottom-4 right-4 z-40 max-w-md bg-slate-900 text-white rounded-lg shadow-xl border border-slate-700 p-3.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+              <div>
+                <div className="text-xs font-bold">
+                  {postUpdateToast.actionLabel}
+                </div>
+                <div className="text-[11px] text-slate-300 mt-0.5">
+                  {postUpdateToast.expense.partyName} —{' '}
+                  {postUpdateToast.expense.purpose}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPostUpdateToast(null)}
+              className="text-slate-400 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                exportExpenseVoucherPDF(
+                  data,
+                  postUpdateToast.expense,
+                  postUpdateToast.serialNo
+                )
+              }
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-white text-slate-900 rounded hover:bg-slate-100"
+            >
+              <FileText className="w-3 h-3" />
+              Download Expense Voucher PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => exportStatementOfExpenditurePDF(data)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-emerald-600 text-white rounded hover:bg-emerald-500"
+            >
+              <FileText className="w-3 h-3" />
+              Download Updated SoE PDF
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  if (isFirebaseConfigured) {
+    return (
+      <AuthGate user={user} loading={authLoading}>
+        {content}
+      </AuthGate>
+    );
+  }
+
+  return content;
+}
