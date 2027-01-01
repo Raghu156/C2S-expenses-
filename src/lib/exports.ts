@@ -3,14 +3,14 @@ import autoTable from 'jspdf-autotable';
 import { BUDGET_HEADS, PROJECT_YEARS } from '@/lib/constants';
 import { computeBudgetMatrix, getHeadName } from '@/lib/budget-engine';
 import { formatDateDisplay, formatPDFINR } from '@/lib/format';
-import { C2SProjectData, Expense, ProjectYear } from '@/types/c2s';
+import { C2SProjectData, Expense } from '@/types/c2s';
 
 function getLastAutoTableY(doc: jsPDF, fallback: number): number {
   const withTable = doc as unknown as { lastAutoTable?: { finalY?: number } };
   return withTable.lastAutoTable?.finalY ?? fallback;
 }
 
-export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
+export function exportBudgetMatrixPDF(data: C2SProjectData): void {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const matrix = computeBudgetMatrix(data);
   const { settings } = data;
@@ -18,7 +18,7 @@ export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
   // Official Header
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
-  doc.text('STATEMENT OF EXPENDITURE (SoE)', 14, 15);
+  doc.text('FIVE-YEAR BUDGET MATRIX', 14, 15);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
@@ -28,7 +28,7 @@ export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
     21
   );
   doc.text(
-    `Principal Investigator: ${settings.principalInvestigator}  |  Co-CI: ${settings.coInvestigator}  |  Sanction Ref: ${settings.sanctionOrderNo}  |  Generated: ${formatDateDisplay(
+    `Chief Investigator: ${settings.principalInvestigator}  |  Co-CI: ${settings.coInvestigator}  |  Sanction Ref: ${settings.sanctionOrderNo}  |  Generated: ${formatDateDisplay(
       new Date().toISOString().slice(0, 10)
     )}`,
     14,
@@ -75,7 +75,8 @@ export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
       ht.additionalSanctioned > 0
         ? `${formatPDFINR(ht.sanctioned)} + ${formatPDFINR(ht.additionalSanctioned)}`
         : formatPDFINR(ht.sanctioned);
-    const totalCell = `${sanctLabel}\n${formatPDFINR(
+    const adjustment = ht.divertedIn === ht.divertedOut ? '' : `\nEff: ${formatPDFINR(ht.effectiveAllocation)}`;
+    const totalCell = `${sanctLabel}${adjustment}\n${formatPDFINR(
       ht.spent
     )}\n${formatPDFINR(ht.remaining)}`;
     return [`${head.code}. ${head.name}`, ...rowCells, totalCell];
@@ -146,11 +147,11 @@ export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
 
     autoTable(doc, {
       startY: nextY,
-      head: [['Date', 'Budget Head', 'Carry-Forward', 'Amount', 'Reason / Remark']],
+      head: [['Date', 'From', 'To', 'Amount', 'Reason / Remark']],
       body: data.diversions.map((d) => [
         formatDateDisplay(d.createdAt.slice(0, 10)),
-        getHeadName(d.headId),
-        `Year ${d.fromYear} -> Year ${d.toYear}`,
+        `${getHeadName(d.headId)} (Y${d.fromYear})`,
+        `${getHeadName(d.toHeadId ?? d.headId)} (Y${d.toYear})`,
         formatPDFINR(d.amount),
         d.reason,
       ]),
@@ -162,7 +163,7 @@ export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
   } else {
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(8.5);
-    doc.text('Note: No inter-year fund diversions recorded.', 14, nextY);
+    doc.text('Note: No fund diversions recorded.', 14, nextY);
     nextY += 14;
   }
 
@@ -174,170 +175,14 @@ export function exportStatementOfExpenditurePDF(data: C2SProjectData): void {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.text('______________________________', 14, nextY);
-  doc.text('Principal Investigator (PI)', 14, nextY + 5);
+  doc.text('Chief Investigator (CI)', 14, nextY + 5);
   doc.text(settings.principalInvestigator, 14, nextY + 10);
 
   doc.text('______________________________', 210, nextY);
   doc.text('Accounts Officer / Registrar', 210, nextY + 5);
   doc.text(settings.institution, 210, nextY + 10);
 
-  doc.save(`C2S_SoE_${settings.institution.replace(/\s+/g, '_')}.pdf`);
-}
-
-export function exportUtilizationCertificatePDF(
-  data: C2SProjectData,
-  selectedYear: ProjectYear
-): void {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const matrix = computeBudgetMatrix(data);
-  const { settings } = data;
-  const fyLabel = settings.financialYears[selectedYear];
-
-  // Calculate cumulative figures up to selectedYear
-  let priorAllocatedOrReleased = 0;
-  let priorSpent = 0;
-  for (const y of PROJECT_YEARS) {
-    if (y < selectedYear) {
-      priorSpent += matrix.yearTotals[y].spent;
-      priorAllocatedOrReleased += matrix.yearTotals[y].effectiveAllocation;
-    }
-  }
-  const openingBalance = Math.max(0, priorAllocatedOrReleased - priorSpent);
-  const yearSpent = matrix.yearTotals[selectedYear].spent;
-  const yearSanctioned = matrix.yearTotals[selectedYear].effectiveAllocation;
-  const totalReleased = matrix.totalReleased;
-  const cumulativeSpentThroughYear = priorSpent + yearSpent;
-  const closingUnspent = totalReleased - cumulativeSpentThroughYear;
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('GFR 12-A (DRAFT)', 105, 16, { align: 'center' });
-  doc.setFontSize(11);
-  doc.text('FORM OF UTILIZATION CERTIFICATE', 105, 22, { align: 'center' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.text(
-    `For Autonomous Bodies / Grantee Institutions — MeitY C2S Programme`,
-    105,
-    27,
-    { align: 'center' }
-  );
-
-  doc.setLineWidth(0.3);
-  doc.line(14, 31, 196, 31);
-
-  doc.setFontSize(9.5);
-  doc.text(`Project Title: ${settings.projectTitle}`, 14, 38);
-  doc.text(`Implementing Lab & Institution: ${settings.labName}`, 14, 44);
-  doc.text(`Principal Investigator: ${settings.principalInvestigator}  |  Co-CI: ${settings.coInvestigator}`, 14, 50);
-  doc.text(`Sanction Order Reference: ${settings.sanctionOrderNo}`, 14, 56);
-  doc.text(
-    `Assessment Period: Project Year ${selectedYear} (FY ${fyLabel})`,
-    14,
-    62
-  );
-
-  autoTable(doc, {
-    startY: 68,
-    head: [['Particulars', 'Amount (INR)']],
-    body: [
-      [
-        `1. Sanctioned / Effective Allocation for Year ${selectedYear} (${fyLabel})`,
-        formatPDFINR(yearSanctioned),
-      ],
-      [
-        `2. Prior Years Carry-Forward / Opening Unspent Balance (Est.)`,
-        formatPDFINR(openingBalance),
-      ],
-      [
-        `3. Total Grant Released by MeitY to Date (All Tranches)`,
-        formatPDFINR(totalReleased),
-      ],
-      [
-        `4. Expenditure Incurred in Year ${selectedYear} (${fyLabel})`,
-        formatPDFINR(yearSpent),
-      ],
-      [
-        `5. Cumulative Expenditure Incurred Through Year ${selectedYear}`,
-        formatPDFINR(cumulativeSpentThroughYear),
-      ],
-      [
-        `6. Closing Unspent Balance (Total Released - Cumulative Spent)`,
-        formatPDFINR(closingUnspent),
-      ],
-    ],
-    theme: 'grid',
-    styles: { fontSize: 9.5, cellPadding: 3 },
-    headStyles: { fillColor: [15, 23, 42], textColor: 255 },
-    columnStyles: {
-      0: { cellWidth: 132 },
-      1: { cellWidth: 50, halign: 'right', fontStyle: 'bold' },
-    },
-  });
-
-  const tableY = getLastAutoTableY(doc, 130) + 8;
-
-  // Head-wise breakdown for the selected year
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.text(
-    `Head-wise Expenditure Summary — Year ${selectedYear} (${fyLabel})`,
-    14,
-    tableY
-  );
-
-  autoTable(doc, {
-    startY: tableY + 3,
-    head: [['Budget Head', 'Effective Allocation', 'Spent', 'Balance']],
-    body: [
-      ...BUDGET_HEADS.map((h) => {
-        const c = matrix.cells[h.id][selectedYear];
-        return [
-          `${h.code}. ${h.name}`,
-          formatPDFINR(c.effectiveAllocation),
-          formatPDFINR(c.spent),
-          formatPDFINR(c.remaining),
-        ];
-      }),
-      [
-        'TOTAL',
-        formatPDFINR(matrix.yearTotals[selectedYear].effectiveAllocation),
-        formatPDFINR(matrix.yearTotals[selectedYear].spent),
-        formatPDFINR(matrix.yearTotals[selectedYear].remaining),
-      ],
-    ],
-    theme: 'grid',
-    styles: { fontSize: 8.5, cellPadding: 2.2 },
-    headStyles: { fillColor: [51, 65, 85], textColor: 255 },
-    columnStyles: {
-      1: { halign: 'right' },
-      2: { halign: 'right' },
-      3: { halign: 'right' },
-    },
-  });
-
-  const certY = getLastAutoTableY(doc, 210) + 10;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  const certText =
-    `Certified that out of ${formatPDFINR(totalReleased)} of grants-in-aid released under the C2S Programme, ` +
-    `a sum of ${formatPDFINR(yearSpent)} has been utilized during Year ${selectedYear} (FY ${fyLabel}) ` +
-    `for the purpose for which it was sanctioned, and the balance of ${formatPDFINR(closingUnspent)} ` +
-    `remains unutilized at the end of the period.`;
-  const lines = doc.splitTextToSize(certText, 182);
-  doc.text(lines, 14, certY);
-
-  const sigY = certY + lines.length * 4.5 + 18;
-  doc.setFontSize(9);
-  doc.text('___________________________', 14, sigY);
-  doc.text('Principal Investigator (PI)', 14, sigY + 5);
-  doc.text(settings.principalInvestigator, 14, sigY + 10);
-
-  doc.text('___________________________', 135, sigY);
-  doc.text('Accounts Officer / Finance Officer', 135, sigY + 5);
-  doc.text(settings.institution, 135, sigY + 10);
-
-  doc.save(`C2S_UC_Draft_Year${selectedYear}_${fyLabel}.pdf`);
+  doc.save(`C2S_Matrix_${settings.institution.replace(/\s+/g, '_')}.pdf`);
 }
 
 export function exportExpenseVoucherPDF(
@@ -357,7 +202,7 @@ export function exportExpenseVoucherPDF(
   doc.text(`${settings.labName} — ${settings.projectTitle}`, 105, 24, {
     align: 'center',
   });
-  doc.text(`PI: ${settings.principalInvestigator}  |  Co-CI: ${settings.coInvestigator}`, 105, 29, {
+  doc.text(`CI: ${settings.principalInvestigator}  |  Co-CI: ${settings.coInvestigator}`, 105, 29, {
     align: 'center',
   });
 
@@ -390,7 +235,7 @@ export function exportExpenseVoucherPDF(
   const sigY = getLastAutoTableY(doc, 150) + 25;
   doc.setFontSize(9.5);
   doc.text('___________________________', 14, sigY);
-  doc.text('Signature of PI', 14, sigY + 5);
+  doc.text('Signature of CI', 14, sigY + 5);
   doc.text(settings.principalInvestigator, 14, sigY + 10);
 
   doc.text('___________________________', 135, sigY);
@@ -454,7 +299,7 @@ export function exportLedgerCSV(
   lines.push('');
   lines.push('FUND DIVERSION AUDIT LOG');
   lines.push(
-    ['Date', 'Budget Head', 'From Year', 'To Year', 'Amount (INR)', 'Reason']
+    ['Date', 'From Head', 'From Year', 'To Head', 'To Year', 'Amount (INR)', 'Reason']
       .map(escapeCSV)
       .join(',')
   );
@@ -464,6 +309,7 @@ export function exportLedgerCSV(
         d.createdAt.slice(0, 10),
         getHeadName(d.headId),
         `Year ${d.fromYear}`,
+        getHeadName(d.toHeadId ?? d.headId),
         `Year ${d.toYear}`,
         d.amount,
         d.reason,

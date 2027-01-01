@@ -20,6 +20,7 @@ import { AuthGate } from '@/components/AuthGate';
 import { BudgetMatrix } from '@/components/BudgetMatrix';
 import { DivertModal } from '@/components/DivertModal';
 import { ExpenseSection } from '@/components/ExpenseSection';
+import { accounts, fy, report } from '@/lib/reports';
 import { ReleasesPanel } from '@/components/ReleasesPanel';
 import {
   ReportsBar,
@@ -30,7 +31,7 @@ import { computeBudgetMatrix } from '@/lib/budget-engine';
 import { BUDGET_HEADS, INITIAL_PROJECT_DATA, PROJECT_YEARS } from '@/lib/constants';
 import {
   exportExpenseVoucherPDF,
-  exportStatementOfExpenditurePDF,
+
 } from '@/lib/exports';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import {
@@ -76,7 +77,17 @@ const DASHBOARD_MENU_ITEMS: {
 export function Dashboard() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured);
-  const [data, setData] = useState<C2SProjectData>(INITIAL_PROJECT_DATA);
+  const [project, setData] = useState<C2SProjectData>(INITIAL_PROJECT_DATA);
+  const data = useMemo(() => {
+    const latest = (a: { date: string }, b: { date: string }) => b.date.localeCompare(a.date);
+    return {
+      ...project,
+      expenses: [...project.expenses].sort(latest),
+      releases: [...project.releases].sort(latest),
+      returns: [...(project.returns ?? [])].sort(latest),
+      diversions: [...project.diversions].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    };
+  }, [project]);
   const [dataLoaded, setDataLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -85,7 +96,7 @@ export function Dashboard() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [divertTarget, setDivertTarget] = useState<{
     headId: BudgetHeadId;
-    fromYear: 1 | 2 | 3 | 4;
+    fromYear: ProjectYear;
     maxAmount: number;
   } | null>(null);
 
@@ -201,13 +212,19 @@ export function Dashboard() {
     void persistData(next);
   };
 
-  const handleConfirmDiversion = (amount: number, reason: string) => {
+  const handleConfirmDiversion = (amount: number, reason: string, toHeadId: BudgetHeadId) => {
     if (!divertTarget) return;
+    const { headId, fromYear } = divertTarget;
+    const carryForward = headId === toHeadId;
+    if (carryForward && fromYear === 5) return;
+    if (!Number.isSafeInteger(amount) || amount <= 0 ||
+        amount > summary.cells[headId][fromYear].remaining) return;
     const diversion: FundDiversion = {
       id: generateId('div'),
-      headId: divertTarget.headId,
-      fromYear: divertTarget.fromYear,
-      toYear: (divertTarget.fromYear + 1) as 2 | 3 | 4 | 5,
+      headId,
+      toHeadId,
+      fromYear,
+      toYear: carryForward ? (fromYear + 1) as ProjectYear : fromYear,
       amount,
       reason,
       createdAt: new Date().toISOString(),
@@ -266,7 +283,7 @@ export function Dashboard() {
       date: payload.date,
       ref: payload.ref,
       amount: payload.amount,
-      remarks: payload.remarks,
+      remarks: payload.remarks ?? '',
     };
 
     const newDiversions: FundDiversion[] = [];
@@ -333,7 +350,7 @@ export function Dashboard() {
               </span>
             </div>
             <p className="text-xs text-slate-600">
-              {data.settings.labName} • PI:{' '}
+              {data.settings.labName} • CI:{' '}
               <strong className="font-semibold text-slate-800">
                 {data.settings.principalInvestigator}
               </strong>{' '}
@@ -482,6 +499,13 @@ export function Dashboard() {
                   summary={summary}
                   settings={data.settings}
                   showLakhs={showLakhs}
+                  onUpdate={(row) => {
+                    if ('fromYear' in row) {
+                      void persistData({ ...data, returns: data.returns.map(r => r.id === row.id ? row : r) });
+                    } else {
+                      void persistData({ ...data, releases: data.releases.map(r => r.id === row.id ? row : r) });
+                    }
+                  }}
                   onAddRelease={handleAddRelease}
                   onDeleteRelease={handleDeleteRelease}
                   onReturnUnspent={handleReturnUnspent}
@@ -584,7 +608,11 @@ export function Dashboard() {
             </button>
             <button
               type="button"
-              onClick={() => exportStatementOfExpenditurePDF(data)}
+              onClick={() => {
+                const date = postUpdateToast.expense.date;
+                const year = Number(date.slice(0,4)) - (Number(date.slice(5,7)) < 4 ? 1 : 0);
+                report(accounts(data, year), 'SOE').save('SOE_PMEC_' + fy(year) + '_Ledger_Draft.pdf');
+              }}
               className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-emerald-600 text-white rounded hover:bg-emerald-500"
             >
               <FileText className="w-3 h-3" />

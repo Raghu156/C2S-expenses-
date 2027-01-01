@@ -78,7 +78,7 @@ export function computeBudgetMatrix(data: C2SProjectData): MatrixSummary {
       const sanctioned = head.sanctioned[year];
       const additionalSanctioned = head.additionalSanctioned?.[year] ?? 0;
       const divertedIn = data.diversions
-        .filter((d) => d.headId === head.id && d.toYear === year)
+        .filter((d) => (d.toHeadId ?? d.headId) === head.id && d.toYear === year)
         .reduce((acc, d) => acc + d.amount, 0);
       const divertedOut = data.diversions
         .filter((d) => d.headId === head.id && d.fromYear === year)

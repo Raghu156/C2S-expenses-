@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { MatrixSummary } from '@/lib/budget-engine';
 import {
   ADDITIONAL_MANPOWER_APPROVAL,
@@ -20,6 +20,7 @@ interface ReleasesPanelProps {
   summary: MatrixSummary;
   settings: ProjectSettings;
   showLakhs: boolean;
+  onUpdate: (row: GrantRelease | GrantReturn) => void;
   onAddRelease: (release: Omit<GrantRelease, 'id'>) => void;
   onDeleteRelease: (id: string) => void;
   onReturnUnspent: (payload: {
@@ -39,6 +40,7 @@ export function ReleasesPanel({
   summary,
   settings,
   showLakhs,
+  onUpdate,
   onAddRelease,
   onDeleteRelease,
   onReturnUnspent,
@@ -69,6 +71,36 @@ export function ReleasesPanel({
   );
   const [carryForward, setCarryForward] = useState(true);
 
+  const [editing, setEditing] = useState<GrantRelease | GrantReturn | null>(null);
+  const transactions = [...releases, ...returns].sort((a, b) => b.date.localeCompare(a.date));
+
+  function editRow(row: GrantRelease | GrantReturn) {
+    setEditing(row);
+    setRemarks(row.remarks ?? '');
+    setReturning('fromYear' in row);
+    setAdding('trancheLabel' in row);
+    if ('fromYear' in row) {
+      setReturnYear(row.fromYear);
+      setReturnRef(row.ref);
+      setReturnDate(row.date);
+      setReturnAmount(String(row.amount));
+    } else {
+      setTrancheLabel(row.trancheLabel);
+      setSanctionOrderRef(row.sanctionOrderRef);
+      setDate(row.date);
+      setAmount(String(row.amount));
+    }
+    requestAnimationFrame(() => document.getElementById('grant-form')?.scrollIntoView({ block: 'nearest' }));
+  }
+
+  const remarksInput = (
+    <label className="block text-xs text-slate-600">
+      Remarks
+      <input className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"
+        value={remarks} onChange={e => setRemarks(e.target.value)} />
+    </label>
+  );
+
   const subsequentReleased = Math.max(0, totalReleased - FIRST_RELEASE_AMOUNT);
   const remainingToRelease = Math.max(0, TOTAL_SANCTIONED_OUTLAY - totalReleased);
   const progressPct = Math.min(
@@ -78,20 +110,23 @@ export function ReleasesPanel({
 
   const handleReturnYearChange = (y: 1 | 2 | 3 | 4) => {
     setReturnYear(y);
-    setReturnAmount(String(Math.max(0, summary.yearTotals[y].remaining)));
+    if (!editing) setReturnAmount(String(Math.max(0, summary.yearTotals[y].remaining)));
   };
 
   const handleReturnSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const parsedAmount = Math.round(Number(returnAmount));
     if (!parsedAmount || parsedAmount <= 0) return;
-    onReturnUnspent({
+    const fields = {
       fromYear: returnYear,
       date: returnDate,
       ref: returnRef.trim() || 'PFMS / MeitY Refund',
       amount: parsedAmount,
-      carryForwardToNextYear: carryForward,
-    });
+      remarks: remarks.trim(),
+    };
+    if (editing) onUpdate({ ...fields, id: editing.id });
+    else onReturnUnspent({ ...fields, carryForwardToNextYear: carryForward });
+    setEditing(null);
     setReturnRef('');
     setReturning(false);
   };
@@ -100,13 +135,16 @@ export function ReleasesPanel({
     e.preventDefault();
     const parsedAmount = Math.round(Number(amount));
     if (!parsedAmount || parsedAmount <= 0) return;
-    onAddRelease({
+    const fields = {
       trancheLabel: trancheLabel.trim() || 'Subsequent Release',
       sanctionOrderRef: sanctionOrderRef.trim() || 'MeitY Sanction Order',
       date,
       amount: parsedAmount,
-      remarks: remarks.trim() || undefined,
-    });
+      remarks: remarks.trim(),
+    };
+    if (editing) onUpdate({ ...fields, id: editing.id });
+    else onAddRelease(fields);
+    setEditing(null);
     setAmount('');
     setSanctionOrderRef('');
     setRemarks('');
@@ -169,11 +207,15 @@ export function ReleasesPanel({
             type="button"
             onClick={() => {
               setExpanded(true);
+              setEditing(null);
+              setRemarks('');
+              setReturnRef('');
+              setReturnDate(new Date().toISOString().slice(0, 10));
               setAdding(false);
               setReturnAmount(
                 String(Math.max(0, summary.yearTotals[returnYear].remaining))
               );
-              setReturning((v) => !v);
+              setReturning((v) => !!editing || !v);
             }}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-900 rounded hover:bg-amber-100"
           >
@@ -185,8 +227,14 @@ export function ReleasesPanel({
             type="button"
             onClick={() => {
               setExpanded(true);
+              setEditing(null);
+              setRemarks('');
+              setAmount('');
+              setTrancheLabel('');
+              setSanctionOrderRef('');
+              setDate(new Date().toISOString().slice(0, 10));
               setReturning(false);
-              setAdding((v) => !v);
+              setAdding((v) => !!editing || !v);
             }}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded hover:bg-slate-800"
           >
@@ -210,13 +258,14 @@ export function ReleasesPanel({
         <div className="border-t border-slate-200 px-4 py-3 space-y-3 bg-slate-50/60">
           {returning && (
             <form
+              id="grant-form"
               onSubmit={handleReturnSubmit}
               className="bg-white border border-amber-200 rounded-md p-3 space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900">
-                    Return Unspent Balance to MeitY
+                    {editing ? 'Edit Return' : 'Return Unspent Balance to MeitY'}
                   </h4>
                   <p className="text-[11px] text-slate-500">
                     Unspent balance returned to MeitY is deducted from net
@@ -294,7 +343,7 @@ export function ReleasesPanel({
                     type="submit"
                     className="flex-1 py-1.5 px-3 bg-amber-700 text-white text-xs font-semibold rounded hover:bg-amber-800"
                   >
-                    Record Return
+                    {editing ? 'Save Changes' : 'Record Return'}
                   </button>
                   <button
                     type="button"
@@ -306,6 +355,10 @@ export function ReleasesPanel({
                 </div>
               </div>
 
+              {remarksInput}
+              {editing ? (
+                <p className="text-xs text-slate-600">Existing budget transfers stay unchanged. Manage them in the Budget Matrix.</p>
+              ) : (
               <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
@@ -320,7 +373,8 @@ export function ReleasesPanel({
                 </span>
               </label>
 
-              {carryForward && (
+              )}
+              {!editing && carryForward && (
                 <div className="text-[11px] text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded border border-slate-200 flex flex-wrap gap-x-3 gap-y-1">
                   {BUDGET_HEADS.filter(
                     (h) => summary.cells[h.id][returnYear].remaining > 0
@@ -345,10 +399,12 @@ export function ReleasesPanel({
 
           {adding && (
             <form
+              id="grant-form"
               onSubmit={handleSubmit}
               className="bg-white border border-slate-200 rounded-md p-3 space-y-2"
             >
-              {totalReturned > 0 && (
+              {editing && <h4 className="text-xs font-bold">Edit Release</h4>}
+              {!editing && totalReturned > 0 && (
                 <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5">
                   Note: {formatCurrency(totalReturned, showLakhs)} has been
                   returned to MeitY. Enter the full combined tranche released by
@@ -414,7 +470,7 @@ export function ReleasesPanel({
                   type="submit"
                   className="flex-1 py-1.5 px-3 bg-emerald-700 text-white text-xs font-semibold rounded hover:bg-emerald-800"
                 >
-                  Save
+                  {editing ? 'Save Changes' : 'Save'}
                 </button>
                 <button
                   type="button"
@@ -425,6 +481,7 @@ export function ReleasesPanel({
                 </button>
               </div>
               </div>
+              {remarksInput}
             </form>
           )}
 
@@ -440,63 +497,34 @@ export function ReleasesPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {releases.map((rel) => (
-                  <tr key={rel.id} className="bg-white">
-                    <td className="py-2 pr-3 font-semibold text-slate-900">
-                      {rel.trancheLabel}
-                    </td>
-                    <td className="py-2 px-3 text-slate-600 tabular-nums">
-                      {formatDateDisplay(rel.date)}
-                    </td>
-                    <td className="py-2 px-3 text-slate-600">
-                      {rel.sanctionOrderRef}
-                    </td>
-                    <td className="py-2 px-3 text-right font-semibold text-emerald-700 tabular-nums">
-                      {formatCurrency(rel.amount, showLakhs)}
-                    </td>
-                    <td className="py-2 pl-3 text-right">
-                      {rel.id !== 'rel-1' ? (
-                        <button
-                          type="button"
-                          onClick={() => onDeleteRelease(rel.id)}
-                          title="Remove release record"
-                          className="p-1 text-slate-400 hover:text-red-600"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
+                {transactions.map(row => {
+                  const refund = 'fromYear' in row;
+                  const label = refund ? 'Returned to MeitY (Y' + row.fromYear + ' Unspent)' : row.trancheLabel;
+                  return (
+                    <tr key={row.id} className={refund ? 'bg-amber-50/40 text-amber-900' : 'bg-white text-slate-900'}>
+                      <td className="py-2 pr-3 font-semibold">{label}</td>
+                      <td className="py-2 px-3 text-slate-600 tabular-nums">{formatDateDisplay(row.date)}</td>
+                      <td className="py-2 px-3 text-slate-600">{refund ? row.ref : row.sanctionOrderRef}</td>
+                      <td className={'py-2 px-3 text-right font-semibold tabular-nums ' + (refund ? 'text-amber-700' : 'text-emerald-700')}>
+                        {refund && '-'}{formatCurrency(row.amount, showLakhs)}
+                      </td>
+                      <td className="py-2 pl-3 text-right whitespace-nowrap">
+                        <button type="button" onClick={() => editRow(row)}
+                          aria-label={'Edit ' + label + ' ' + row.date}
+                          className="inline-flex items-center gap-1 p-1 text-blue-700 hover:underline">
+                          <Pencil className="w-3.5 h-3.5" /> Edit
                         </button>
-                      ) : (
-                        <span className="text-[11px] text-slate-400">
-                          Initiation
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {returns.map((ret) => (
-                  <tr key={ret.id} className="bg-amber-50/40">
-                    <td className="py-2 pr-3 font-semibold text-amber-900">
-                      Returned to MeitY (Y{ret.fromYear} Unspent → Y
-                      {ret.fromYear + 1})
-                    </td>
-                    <td className="py-2 px-3 text-slate-600 tabular-nums">
-                      {formatDateDisplay(ret.date)}
-                    </td>
-                    <td className="py-2 px-3 text-slate-600">{ret.ref}</td>
-                    <td className="py-2 px-3 text-right font-semibold text-amber-700 tabular-nums">
-                      -{formatCurrency(ret.amount, showLakhs)}
-                    </td>
-                    <td className="py-2 pl-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => onDeleteReturn(ret.id)}
-                        title="Remove return record"
-                        className="p-1 text-slate-400 hover:text-red-600"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        {row.id !== 'rel-1' && (
+                          <button type="button" onClick={() => refund ? onDeleteReturn(row.id) : onDeleteRelease(row.id)}
+                            aria-label={'Remove ' + label + ' ' + row.date}
+                            className="ml-2 p-1 text-slate-400 hover:text-red-600">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -42,7 +42,7 @@ export function AuthGate({ user, loading, children }: AuthGateProps) {
             </h2>
             <p className="mt-2 text-sm text-slate-600">
               Signed in as <span className="font-mono">{user.email}</span> (UID:{' '}
-              <span className="font-mono text-xs">{user.uid}</span>), which does not match the authorized PI UID.
+              <span className="font-mono text-xs">{user.uid}</span>), which does not match the authorized CI UID.
             </p>
             <button
               onClick={() => auth?.signOut()}
@@ -96,13 +96,13 @@ export function AuthGate({ user, loading, children }: AuthGateProps) {
               C2S Expense Tracker
             </h1>
             <p className="text-xs text-slate-500">
-              EDCSD Lab, PMEC Berhampur • PI: Dr. Raghunandan Swain • Co-CI: Dr. Dinesh Kumar Dash
+              EDCSD Lab, PMEC Berhampur • CI: Dr. Raghunandan Swain • Co-CI: Dr. Dinesh Kumar Dash
             </p>
           </div>
         </div>
 
         <p className="mt-4 text-sm text-slate-600">
-          Sign in with your authorized PI credentials to access and manage the
+          Sign in with your authorized CI credentials to access and manage the
           MeitY C2S grant ledger.
         </p>
 
@@ -122,7 +122,7 @@ export function AuthGate({ user, loading, children }: AuthGateProps) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="pi@pmec.ac.in"
+              placeholder="ci@pmec.ac.in"
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-900"
             />
           </div>

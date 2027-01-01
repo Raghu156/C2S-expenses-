@@ -37,8 +37,9 @@ export interface Expense {
 export interface FundDiversion {
   id: string;
   headId: BudgetHeadId;
-  fromYear: 1 | 2 | 3 | 4;
-  toYear: 2 | 3 | 4 | 5;
+  toHeadId?: BudgetHeadId; // Earlier carry-forwards use the source head.
+  fromYear: ProjectYear;
+  toYear: ProjectYear;
   amount: number; // Exact integer Rupees (INR)
   reason: string;
   createdAt: string;
@@ -74,6 +75,7 @@ export interface ProjectSettings {
 }
 
 export interface C2SProjectData {
+  cashBookThrough20261210?: boolean;
   settings: ProjectSettings;
   releases: GrantRelease[];
   returns: GrantReturn[];

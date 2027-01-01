@@ -1,18 +1,19 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowRight, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { BUDGET_HEADS } from '@/lib/constants';
 import { getHeadName } from '@/lib/budget-engine';
 import { formatINR } from '@/lib/format';
 import { BudgetHeadId, ProjectYear } from '@/types/c2s';
 
 interface DivertModalProps {
   headId: BudgetHeadId;
-  fromYear: 1 | 2 | 3 | 4;
+  fromYear: ProjectYear;
   maxAmount: number;
   financialYears: Record<ProjectYear, string>;
   onClose: () => void;
-  onConfirm: (amount: number, reason: string) => void;
+  onConfirm: (amount: number, reason: string, toHeadId: BudgetHeadId) => void;
 }
 
 export function DivertModal({
@@ -23,7 +24,8 @@ export function DivertModal({
   onClose,
   onConfirm,
 }: DivertModalProps) {
-  const toYear = (fromYear + 1) as 2 | 3 | 4 | 5;
+  const [destination, setDestination] = useState<BudgetHeadId | ''>('');
+  const nextYear = fromYear < 5 ? (fromYear + 1) as ProjectYear : null;
   const [amount, setAmount] = useState(String(maxAmount));
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -45,19 +47,20 @@ export function DivertModal({
       setError('Please provide a brief reason or approval remark for the audit log.');
       return;
     }
-    onConfirm(parsed, reason.trim());
+    if (!destination || (destination === headId && !nextYear)) return;
+    onConfirm(parsed, reason.trim(), destination);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="bg-white border border-slate-200 rounded-lg shadow-lg max-w-md w-full p-5">
+      <div className="bg-white border border-slate-200 rounded-lg shadow-lg max-w-md max-h-[90vh] overflow-y-auto w-full p-5">
         <div className="flex items-start justify-between">
           <div>
             <h3 className="text-base font-bold text-slate-900">
-              Carry Forward / Divert Fund
+              Transfer Funds
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              {getHeadName(headId)}
+              From {getHeadName(headId)} - Year {fromYear} ({financialYears[fromYear]})
             </p>
           </div>
           <button
@@ -69,27 +72,29 @@ export function DivertModal({
           </button>
         </div>
 
-        <div className="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-md flex items-center justify-between text-xs">
-          <div>
-            <div className="text-slate-500">From</div>
-            <div className="font-bold text-slate-900">
-              Year {fromYear} ({financialYears[fromYear]})
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-slate-400" />
-          <div className="text-right">
-            <div className="text-slate-500">To (Same Head)</div>
-            <div className="font-bold text-emerald-700">
-              Year {toYear} ({financialYears[toYear]})
-            </div>
-          </div>
-        </div>
-
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+          <label className="block text-xs font-semibold text-slate-700">
+            Destination
+            <select required value={destination}
+              onChange={e => setDestination(e.target.value as BudgetHeadId | '')}
+              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-normal">
+              <option value="">Choose a destination</option>
+              <optgroup label={`Transfer within Year ${fromYear}`}>
+                {BUDGET_HEADS.filter(h => h.id !== headId).map(h => (
+                  <option key={h.id} value={h.id}>{h.name} - Year {fromYear}</option>
+                ))}
+              </optgroup>
+              {nextYear && (
+                <optgroup label="Carry forward unspent funds">
+                  <option value={headId}>{getHeadName(headId)} - Year {nextYear} ({financialYears[nextYear]})</option>
+                </optgroup>
+              )}
+            </select>
+          </label>
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-xs font-semibold text-slate-700">
-                Amount to Carry Forward (₹ INR)
+                Transfer amount (₹ INR)
               </label>
               <button
                 type="button"
@@ -120,7 +125,7 @@ export function DivertModal({
               required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g., Unspent Year 1 balance carried forward for equipment procurement in Year 2"
+              placeholder="Enter the purpose or approval reference"
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-900"
             />
           </div>
@@ -132,8 +137,7 @@ export function DivertModal({
           )}
 
           <p className="text-[11px] text-slate-500">
-            Original sanctioned figures remain locked. This creates an immutable
-            entry in the fund diversion audit log.
+            This transfer updates effective allocations and leaves sanctioned amounts unchanged.
           </p>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -148,7 +152,7 @@ export function DivertModal({
               type="submit"
               className="px-4 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-md hover:bg-slate-800"
             >
-              Confirm Diversion
+              {destination === headId ? 'Confirm Carry-Forward' : 'Confirm Transfer'}
             </button>
           </div>
         </form>

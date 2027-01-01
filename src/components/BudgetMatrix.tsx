@@ -17,7 +17,7 @@ interface BudgetMatrixProps {
   settings: ProjectSettings;
   diversions: FundDiversion[];
   showLakhs: boolean;
-  onOpenDivert: (headId: BudgetHeadId, fromYear: 1 | 2 | 3 | 4, maxAmount: number) => void;
+  onOpenDivert: (headId: BudgetHeadId, fromYear: ProjectYear, maxAmount: number) => void;
   onDeleteDiversion: (id: string) => void;
 }
 
@@ -141,7 +141,7 @@ export function BudgetMatrix({
                       cell.effectiveAllocation,
                       cell.remaining
                     );
-                    const canDivert = y < 5 && cell.remaining > 0;
+                    const canDivert = cell.remaining > 0;
                     const netDiv = cell.divertedIn - cell.divertedOut;
 
                     return (
@@ -186,7 +186,7 @@ export function BudgetMatrix({
                             onClick={() =>
                               onOpenDivert(
                                 head.id,
-                                y as 1 | 2 | 3 | 4,
+                                y,
                                 cell.remaining
                               )
                             }
@@ -214,6 +214,9 @@ export function BudgetMatrix({
                         ({formatCurrency(ht.sanctioned, showLakhs)} +{' '}
                         {formatCurrency(ht.additionalSanctioned, showLakhs)})
                       </div>
+                    )}
+                    {ht.divertedIn !== ht.divertedOut && (
+                      <div className="text-blue-700">Eff: {formatCurrency(ht.effectiveAllocation, showLakhs)}</div>
                     )}
                     <div className="text-[11px] text-slate-500">
                       Spent:{' '}
@@ -289,7 +292,7 @@ export function BudgetMatrix({
           </h3>
           {diversions.length === 0 ? (
             <p className="text-xs text-slate-500">
-              No inter-year fund diversions recorded yet. Use &ldquo;Divert →&rdquo; inside any Year 1–4 cell to carry forward unspent funds.
+              Use Divert to transfer funds between heads in the same year or carry unspent funds to the next year.
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -297,8 +300,8 @@ export function BudgetMatrix({
                 <thead>
                   <tr className="border-b border-slate-200 text-[11px] text-slate-500 uppercase">
                     <th className="py-1.5 pr-3">Date</th>
-                    <th className="py-1.5 px-3">Budget Head</th>
-                    <th className="py-1.5 px-3">Transfer</th>
+                    <th className="py-1.5 px-3">From</th>
+                    <th className="py-1.5 px-3">To</th>
                     <th className="py-1.5 px-3 text-right">Amount</th>
                     <th className="py-1.5 px-3">Reason / Remark</th>
                     <th className="py-1.5 pl-3 text-right">Action</th>
@@ -311,10 +314,10 @@ export function BudgetMatrix({
                         {formatDateDisplay(d.createdAt.slice(0, 10))}
                       </td>
                       <td className="py-1.5 px-3 font-medium text-slate-900">
-                        {getHeadName(d.headId)}
+                        {getHeadName(d.headId)} - Y{d.fromYear}
                       </td>
                       <td className="py-1.5 px-3 text-slate-700">
-                        Y{d.fromYear} → Y{d.toYear}
+                        {getHeadName(d.toHeadId ?? d.headId)} - Y{d.toYear}
                       </td>
                       <td className="py-1.5 px-3 text-right font-semibold text-blue-700 tabular-nums">
                         {formatCurrency(d.amount, showLakhs)}

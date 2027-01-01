@@ -12,9 +12,10 @@ import { PROJECT_YEARS } from '@/lib/constants';
 import {
   exportBackupJSON,
   exportLedgerCSV,
-  exportStatementOfExpenditurePDF,
-  exportUtilizationCertificatePDF,
+  exportBudgetMatrixPDF,
+
 } from '@/lib/exports';
+import { accounts, fy, periods, report, suppliedAccounts } from '@/lib/reports';
 import { normalizeProjectData } from '@/lib/store';
 import { C2SProjectData, ProjectSettings, ProjectYear } from '@/types/c2s';
 
@@ -23,7 +24,17 @@ interface ReportsBarProps {
 }
 
 export function ReportsBar({ data }: ReportsBarProps) {
-  const [ucYear, setUcYear] = useState<ProjectYear>(data.settings.activeYear);
+  const [period, setPeriod] = useState(String(2023 + data.settings.activeYear));
+  const reference = period === 'source';
+  const figures = reference ? suppliedAccounts() : accounts(data, Number(period));
+  const differs = figures.year === 2023 && accounts(data,2023).amounts.some(
+    (amount,i) => amount !== suppliedAccounts().amounts[i]
+  );
+  function download(kind: 'UC' | 'SOE') {
+    report(figures,kind,reference).save(
+      kind + '_PMEC_' + fy(figures.year) + (reference ? '_Source' : '_Ledger') + '_Draft.pdf'
+    );
+  }
 
   return (
     <section className="bg-white border border-slate-200 rounded-lg p-4 shadow-xs flex flex-wrap items-center justify-between gap-4">
@@ -32,35 +43,44 @@ export function ReportsBar({ data }: ReportsBarProps) {
           Reports &amp; Certificates Generator
         </h2>
         <p className="text-xs text-slate-500">
-          Official MeitY C2S Statements, GFR 12-A Drafts, and Auditor CSVs.
+          Select a financial year for both drafts. Project Year 1 covers two separate financial years.
+        </p>
+        <p className="mt-1 text-xs text-slate-600">
+          {reference ? 'Uses the supplied 2023-24 figures, independent of ledger edits.' :
+            'Uses dated ledger entries. Verify grant references, interest, advances and annexures before signing.'}
+        </p>
+        <p className="mt-1 text-xs text-amber-800">
+          {differs && 'The 2023-24 ledger and supplied SOE differ by budget head. Reconcile before signing.'}
         </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          onClick={() => exportStatementOfExpenditurePDF(data)}
+          onClick={() => exportBudgetMatrixPDF(data)}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-md hover:bg-slate-800"
         >
           <FileText className="w-3.5 h-3.5" />
-          Statement of Expenditure (SoE PDF)
+          5-Year Budget Matrix PDF
         </button>
 
-        <div className="inline-flex items-center border border-slate-300 rounded-md overflow-hidden bg-white">
+        <div className="inline-flex flex-wrap items-center border border-slate-300 rounded-md overflow-hidden bg-white">
           <select
-            value={ucYear}
-            onChange={(e) => setUcYear(Number(e.target.value) as ProjectYear)}
-            className="px-2 py-1.5 text-xs bg-slate-50 border-r border-slate-300 font-medium text-slate-700"
+            aria-label="Financial year and source for UC and SOE"
+            value={period}
+            onChange={e => setPeriod(e.target.value)}
+            className="px-2 py-1.5 text-xs bg-slate-50 border-r border-slate-300 font-medium"
           >
-            {PROJECT_YEARS.map((y) => (
-              <option key={y} value={y}>
-                Y{y} ({data.settings.financialYears[y]})
-              </option>
-            ))}
+            <option value="source">2023-24 (Supplied figures)</option>
+            {periods.map(y => <option key={y} value={y}>FY {fy(y)} (Ledger)</option>)}
           </select>
+          <button type="button" onClick={() => download('SOE')}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+            SOE Draft PDF
+          </button>
           <button
             type="button"
-            onClick={() => exportUtilizationCertificatePDF(data, ucYear)}
+            onClick={() => download('UC')}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
           >
             <FileText className="w-3.5 h-3.5 text-slate-600" />
