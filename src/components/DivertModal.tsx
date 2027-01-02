@@ -94,14 +94,14 @@ export function DivertModal({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-xs font-semibold text-slate-700">
-                Transfer amount (₹ INR)
+                Transfer amount (Indian rupees)
               </label>
               <button
                 type="button"
                 onClick={() => setAmount(String(maxAmount))}
                 className="text-[11px] font-semibold text-blue-700 hover:underline"
               >
-                Max: {formatINR(maxAmount)}
+                Maximum: {formatINR(maxAmount)}
               </button>
             </div>
             <input

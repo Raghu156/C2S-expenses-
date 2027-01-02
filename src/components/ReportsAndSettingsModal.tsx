@@ -37,10 +37,10 @@ export function ReportsBar({ data }: ReportsBarProps) {
   }
 
   return (
-    <section className="bg-white border border-slate-200 rounded-lg p-4 shadow-xs flex flex-wrap items-center justify-between gap-4">
+    <section className="bg-white border border-slate-200 rounded-lg p-4 shadow-xs grid grid-cols-1 gap-4">
       <div>
         <h2 className="text-sm font-bold text-slate-900">
-          Reports &amp; Certificates Generator
+          Reports and Certificates Generator
         </h2>
         <p className="text-xs text-slate-500">
           Select a financial year for both drafts. Project Year 1 covers two separate financial years.
@@ -50,7 +50,7 @@ export function ReportsBar({ data }: ReportsBarProps) {
             'Uses dated ledger entries. Verify grant references, interest, advances and annexures before signing.'}
         </p>
         <p className="mt-1 text-xs text-amber-800">
-          {differs && 'The 2023-24 ledger and supplied SOE differ by budget head. Reconcile before signing.'}
+          {differs && 'The 2023-24 ledger and supplied Statement of Expenditure differ by budget head. Reconcile before signing.'}
         </p>
       </div>
 
@@ -58,35 +58,37 @@ export function ReportsBar({ data }: ReportsBarProps) {
         <button
           type="button"
           onClick={() => exportBudgetMatrixPDF(data)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-md hover:bg-slate-800"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-md bg-white text-black hover:border-black"
         >
           <FileText className="w-3.5 h-3.5" />
-          5-Year Budget Matrix PDF
+          Download Five-Year Budget Matrix
         </button>
 
-        <div className="inline-flex flex-wrap items-center border border-slate-300 rounded-md overflow-hidden bg-white">
-          <select
-            aria-label="Financial year and source for UC and SOE"
-            value={period}
-            onChange={e => setPeriod(e.target.value)}
-            className="px-2 py-1.5 text-xs bg-slate-50 border-r border-slate-300 font-medium"
-          >
-            <option value="source">2023-24 (Supplied figures)</option>
-            {periods.map(y => <option key={y} value={y}>FY {fy(y)} (Ledger)</option>)}
-          </select>
-          <button type="button" onClick={() => download('SOE')}
-            className="px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-            SOE Draft PDF
-          </button>
-          <button
-            type="button"
-            onClick={() => download('UC')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-          >
-            <FileText className="w-3.5 h-3.5 text-slate-600" />
-            GFR 12-A UC Draft PDF
-          </button>
-        </div>
+        <select
+          aria-label="Financial year and source for both reports"
+          value={period}
+          onChange={e => setPeriod(e.target.value)}
+          className="px-2 py-1.5 text-xs bg-slate-50 border rounded-md border-slate-300 font-medium"
+        >
+          <option value="source">2023-24 (Supplied figures)</option>
+          {periods.map(y => <option key={y} value={y}>Financial Year {fy(y)} (Ledger)</option>)}
+        </select>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button type="button" onClick={() => download('SOE')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-md bg-white text-black hover:border-black">
+          <FileText className="w-3.5 h-3.5 text-slate-600" />
+          Download Draft Statement of Expenditure
+        </button>
+        <button
+          type="button"
+          onClick={() => download('UC')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-md bg-white text-black hover:border-black"
+        >
+          <FileText className="w-3.5 h-3.5 text-slate-600" />
+          Download Draft Utilization Certificate (General Financial Rules Form 12-A)
+        </button>
 
         <button
           type="button"
@@ -94,7 +96,7 @@ export function ReportsBar({ data }: ReportsBarProps) {
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-slate-300 text-slate-800 rounded-md hover:bg-slate-50"
         >
           <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-          Export Ledger CSV
+          Export Ledger as Comma-Separated Values
         </button>
       </div>
     </section>
@@ -142,7 +144,7 @@ export function SettingsModal({
           onClose();
         }
       } catch {
-        setImportError('Invalid JSON backup file.');
+        setImportError('Invalid backup file.');
       }
     };
     reader.readAsText(file);
@@ -153,7 +155,7 @@ export function SettingsModal({
       <div className="bg-white border border-slate-200 rounded-lg shadow-xl max-w-lg w-full p-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <h3 className="text-base font-bold text-slate-900">
-            Project Settings &amp; Local Backup
+            Project Settings and Local Backup
           </h3>
           <button
             type="button"
@@ -181,7 +183,7 @@ export function SettingsModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Active Project Year (for Summary Cards &amp; Quick Add)
+              Active Project Year (for Summary Cards and Quick Add)
             </label>
             <select
               value={form.activeYear}
@@ -205,7 +207,7 @@ export function SettingsModal({
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Financial Year Labels (Year 1 – Year 5)
             </label>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {PROJECT_YEARS.map((y) => (
                 <div key={y}>
                   <div className="text-[10px] text-slate-500 mb-0.5">
@@ -233,7 +235,7 @@ export function SettingsModal({
 
           <div className="pt-3 border-t border-slate-200">
             <div className="text-xs font-bold text-slate-800 mb-2">
-              JSON Backup &amp; Restore
+              Backup and Restore
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -242,7 +244,7 @@ export function SettingsModal({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-md text-slate-800 hover:bg-slate-50"
               >
                 <Download className="w-3.5 h-3.5" />
-                Download JSON Backup
+                Download Backup
               </button>
               <button
                 type="button"
@@ -250,7 +252,7 @@ export function SettingsModal({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-md text-slate-800 hover:bg-slate-50"
               >
                 <Upload className="w-3.5 h-3.5" />
-                Restore from JSON
+                Restore from Backup
               </button>
               <input
                 ref={fileInputRef}

@@ -1,5 +1,7 @@
 'use client';
 
+import { displayReference, displayText } from '@/lib/format';
+
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { MatrixSummary } from '@/lib/budget-engine';
@@ -55,7 +57,7 @@ export function ReleasesPanel({
   const [adding, setAdding] = useState(false);
   const [returning, setReturning] = useState(false);
 
-  const [trancheLabel, setTrancheLabel] = useState('2nd Release');
+  const [trancheLabel, setTrancheLabel] = useState('Second Release');
   const [sanctionOrderRef, setSanctionOrderRef] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [amount, setAmount] = useState('');
@@ -120,7 +122,7 @@ export function ReleasesPanel({
     const fields = {
       fromYear: returnYear,
       date: returnDate,
-      ref: returnRef.trim() || 'PFMS / MeitY Refund',
+      ref: returnRef.trim() || 'Public Financial Management System Refund',
       amount: parsedAmount,
       remarks: remarks.trim(),
     };
@@ -137,7 +139,7 @@ export function ReleasesPanel({
     if (!parsedAmount || parsedAmount <= 0) return;
     const fields = {
       trancheLabel: trancheLabel.trim() || 'Subsequent Release',
-      sanctionOrderRef: sanctionOrderRef.trim() || 'MeitY Sanction Order',
+      sanctionOrderRef: sanctionOrderRef.trim() || 'Ministry of Electronics and Information Technology Sanction Order',
       date,
       amount: parsedAmount,
       remarks: remarks.trim(),
@@ -168,7 +170,7 @@ export function ReleasesPanel({
             Grant Releases Tracker
           </button>
           <span className="text-xs text-slate-500">
-            1st Release: {formatCurrency(FIRST_RELEASE_AMOUNT, showLakhs)} •
+            First Release: {formatCurrency(FIRST_RELEASE_AMOUNT, showLakhs)} •
             Subsequent Cap: {formatCurrency(BASE_SUBSEQUENT_RELEASES_CAP, showLakhs)}{' '}
             + {formatCurrency(ADDITIONAL_MANPOWER_APPROVAL, showLakhs)}
           </span>
@@ -265,10 +267,10 @@ export function ReleasesPanel({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs font-bold text-slate-900">
-                    {editing ? 'Edit Return' : 'Return Unspent Balance to MeitY'}
+                    {editing ? 'Edit Return' : 'Return Unspent Balance to Ministry of Electronics and Information Technology'}
                   </h4>
                   <p className="text-[11px] text-slate-500">
-                    Unspent balance returned to MeitY is deducted from net
+                    Unspent balance returned to the Ministry is deducted from net
                     released cash and can be carried forward to the next year
                     for combined re-release.
                   </p>
@@ -291,7 +293,7 @@ export function ReleasesPanel({
                   >
                     {([1, 2, 3, 4] as const).map((y) => (
                       <option key={y} value={y}>
-                        Year {y} ({settings.financialYears[y]}) — Bal:{' '}
+                        Year {y} ({settings.financialYears[y]}) — Balance:{' '}
                         {formatCurrency(
                           summary.yearTotals[y].remaining,
                           showLakhs
@@ -302,13 +304,13 @@ export function ReleasesPanel({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    PFMS / Refund Ref
+                    Public Financial Management System Refund Reference
                   </label>
                   <input
                     type="text"
                     value={returnRef}
                     onChange={(e) => setReturnRef(e.target.value)}
-                    placeholder="PFMS / Challan No."
+                    placeholder="Refund reference or challan number"
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded"
                   />
                 </div>
@@ -326,7 +328,7 @@ export function ReleasesPanel({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    Amount Returned (₹ INR)
+                    Amount Returned (Indian rupees)
                   </label>
                   <input
                     type="number"
@@ -407,8 +409,8 @@ export function ReleasesPanel({
               {!editing && totalReturned > 0 && (
                 <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5">
                   Note: {formatCurrency(totalReturned, showLakhs)} has been
-                  returned to MeitY. Enter the full combined tranche released by
-                  MeitY (Next Year Fund + Returned Unspent); Net Released will
+                  returned to the Ministry. Enter the full combined tranche released by
+                  Ministry of Electronics and Information Technology (Next Year Fund + Returned Unspent); Net Released will
                   automatically deduct the returned amount.
                 </div>
               )}
@@ -422,19 +424,19 @@ export function ReleasesPanel({
                   required
                   value={trancheLabel}
                   onChange={(e) => setTrancheLabel(e.target.value)}
-                  placeholder="e.g., 2nd Release"
+                  placeholder="For example, Second Release"
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Sanction / Bank Ref
+                  Sanction / Bank Reference
                 </label>
                 <input
                   type="text"
                   value={sanctionOrderRef}
                   onChange={(e) => setSanctionOrderRef(e.target.value)}
-                  placeholder="MeitY/PFMS Ref"
+                  placeholder="Sanction order or bank reference"
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded"
                 />
               </div>
@@ -452,7 +454,7 @@ export function ReleasesPanel({
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Amount (₹ INR)
+                  Amount (Indian rupees)
                 </label>
                 <input
                   type="number"
@@ -461,7 +463,7 @@ export function ReleasesPanel({
                   step={1}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder="e.g., 1719000"
+                  placeholder="For example, 1719000"
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded tabular-nums"
                 />
               </div>
@@ -491,7 +493,7 @@ export function ReleasesPanel({
                 <tr className="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
                   <th className="py-2 pr-3 font-semibold">Tranche</th>
                   <th className="py-2 px-3 font-semibold">Date</th>
-                  <th className="py-2 px-3 font-semibold">Sanction / Ref</th>
+                  <th className="py-2 px-3 font-semibold">Sanction Reference</th>
                   <th className="py-2 px-3 font-semibold text-right">Amount</th>
                   <th className="py-2 pl-3 font-semibold text-right">Action</th>
                 </tr>
@@ -499,12 +501,12 @@ export function ReleasesPanel({
               <tbody className="divide-y divide-slate-200">
                 {transactions.map(row => {
                   const refund = 'fromYear' in row;
-                  const label = refund ? 'Returned to MeitY (Y' + row.fromYear + ' Unspent)' : row.trancheLabel;
+                  const label = refund ? 'Returned to the Ministry (Year ' + row.fromYear + ' Unspent)' : displayText(row.trancheLabel);
                   return (
                     <tr key={row.id} className={refund ? 'bg-amber-50/40 text-amber-900' : 'bg-white text-slate-900'}>
                       <td className="py-2 pr-3 font-semibold">{label}</td>
                       <td className="py-2 px-3 text-slate-600 tabular-nums">{formatDateDisplay(row.date)}</td>
-                      <td className="py-2 px-3 text-slate-600">{refund ? row.ref : row.sanctionOrderRef}</td>
+                      <td className="py-2 px-3 text-slate-600">{displayReference(refund ? row.ref : row.sanctionOrderRef)}</td>
                       <td className={'py-2 px-3 text-right font-semibold tabular-nums ' + (refund ? 'text-amber-700' : 'text-emerald-700')}>
                         {refund && '-'}{formatCurrency(row.amount, showLakhs)}
                       </td>
@@ -537,7 +539,7 @@ export function ReleasesPanel({
               {totalReturned > 0 && (
                 <>
                   {' '}
-                  • Returned to MeitY:{' '}
+                  • Returned to the Ministry:{' '}
                   <strong className="tabular-nums text-amber-700">
                     -{formatCurrency(totalReturned, showLakhs)}
                   </strong>

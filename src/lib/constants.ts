@@ -50,7 +50,7 @@ export const BUDGET_HEADS: BudgetHeadDefinition[] = [
   {
     id: 'travel_training',
     code: '5',
-    name: 'Travel & Training',
+    name: 'Travel and Training',
     sanctioned: { 1: 300000, 2: 200000, 3: 100000, 4: 100000, 5: 100000 },
   },
   {

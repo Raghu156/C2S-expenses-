@@ -1,5 +1,7 @@
 'use client';
 
+import { displayReference, displayText } from '@/lib/format';
+
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -105,7 +107,7 @@ export function ExpenseSection({
       if (filterHead !== 'all' && exp.headId !== filterHead) return false;
       if (filterType !== 'all' && exp.partyType !== filterType) return false;
       if (q) {
-        const hay = `${exp.partyName} ${exp.purpose} ${exp.receiptRef} ${
+        const hay = `${exp.partyName} ${exp.purpose} ${exp.receiptRef} ${displayText(exp.partyName)} ${displayText(exp.purpose)} ${displayReference(exp.receiptRef)} ${
           exp.remarks ?? ''
         } ${getHeadName(exp.headId)}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -160,7 +162,7 @@ export function ExpenseSection({
 
   return (
     <section className="bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden">
-      {/* Header & Quick Add */}
+      {/* Header and Quick Add */}
       <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-slate-900">
@@ -196,7 +198,7 @@ export function ExpenseSection({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search vendor, beneficiary, purpose, bill ref..."
+            placeholder="Search vendor, beneficiary, purpose, bill reference..."
             className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-900"
           />
         </div>
@@ -240,7 +242,7 @@ export function ExpenseSection({
           onChange={(e) => setFilterType(e.target.value as 'all' | PartyType)}
           className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md"
         >
-          <option value="all">All Types (Vendor & Beneficiary)</option>
+          <option value="all">All Types (Vendor and Beneficiary)</option>
           <option value="Vendor">Vendor Only</option>
           <option value="Beneficiary">Beneficiary Only</option>
         </select>
@@ -251,7 +253,7 @@ export function ExpenseSection({
         <table className="w-full text-xs text-left border-collapse min-w-[900px]">
           <thead>
             <tr className="bg-slate-100 border-b border-slate-200 text-slate-600 uppercase text-[11px]">
-              <th className="py-2.5 px-3 font-semibold w-14">Sl.</th>
+              <th className="py-2.5 px-3 font-semibold w-14">Serial Number</th>
               <th className="py-2.5 px-3 font-semibold w-24">Date</th>
               <th className="py-2.5 px-3 font-semibold">Vendor / Beneficiary</th>
               <th className="py-2.5 px-3 font-semibold">Purpose / Detail</th>
@@ -291,7 +293,7 @@ export function ExpenseSection({
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="font-semibold text-slate-900">
-                        {exp.partyName}
+                        {displayText(exp.partyName)}
                       </div>
                       <span
                         className={`inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-semibold ${
@@ -304,10 +306,10 @@ export function ExpenseSection({
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-slate-700 max-w-xs">
-                      <div>{exp.purpose}</div>
+                      <div>{displayText(exp.purpose)}</div>
                       {exp.remarks && (
                         <div className="text-[11px] text-slate-400">
-                          {exp.remarks}
+                          {displayText(exp.remarks)}
                         </div>
                       )}
                     </td>
@@ -315,7 +317,7 @@ export function ExpenseSection({
                       {getHeadName(exp.headId)}
                     </td>
                     <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">
-                      Y{exp.year}{' '}
+                      Year {exp.year}{' '}
                       <span className="text-[11px] text-slate-400">
                         ({settings.financialYears[exp.year]})
                       </span>
@@ -336,7 +338,7 @@ export function ExpenseSection({
                           </a>
                         ) : (
                           <span className="font-mono text-[11px]">
-                            {exp.receiptRef}
+                            {displayReference(exp.receiptRef)}
                           </span>
                         )
                       ) : (
@@ -348,7 +350,7 @@ export function ExpenseSection({
                         <button
                           type="button"
                           onClick={() => onPrintVoucher(exp, serialNo)}
-                          title="Print Expense Voucher PDF"
+                          title="Print Expense Voucher"
                           className="p-1 text-slate-500 hover:text-slate-900"
                         >
                           <Printer className="w-3.5 h-3.5" />
@@ -366,7 +368,7 @@ export function ExpenseSection({
                           onClick={() => {
                             if (
                               window.confirm(
-                                `Delete expense "${exp.purpose}" (${formatINR(
+                                `Delete expense "${displayText(exp.purpose)}" (${formatINR(
                                   exp.amount
                                 )})?`
                               )
@@ -431,7 +433,7 @@ export function ExpenseSection({
                   >
                     <option value="Vendor">Vendor (Supplier / Firm)</option>
                     <option value="Beneficiary">
-                      Beneficiary (Student / Staff TA-DA)
+                      Beneficiary (Student or Staff Travel and Daily Allowances)
                     </option>
                   </select>
                 </div>
@@ -441,7 +443,7 @@ export function ExpenseSection({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   {partyType === 'Vendor'
                     ? 'Vendor / Supplier Name'
-                    : 'Beneficiary Name (e.g., Spandan)'}
+                    : 'Beneficiary Name (For example, Spandan)'}
                 </label>
                 <input
                   type="text"
@@ -450,8 +452,8 @@ export function ExpenseSection({
                   onChange={(e) => setPartyName(e.target.value)}
                   placeholder={
                     partyType === 'Vendor'
-                      ? 'e.g., Digilent / CoreEL Technologies'
-                      : 'e.g., Spandan (M.Tech / B.Tech Student)'
+                      ? 'For example, Digilent / CoreEL Technologies'
+                      : 'For example, Spandan (Engineering Student)'
                   }
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
                 />
@@ -466,7 +468,7 @@ export function ExpenseSection({
                   required
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}
-                  placeholder="e.g., FPGA Development Board / Conference TA-DA"
+                  placeholder="For example, Development Board or Conference Travel"
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
                 />
               </div>
@@ -514,7 +516,7 @@ export function ExpenseSection({
 
               <div className="p-2.5 bg-slate-50 border border-slate-200 rounded text-xs flex items-center justify-between">
                 <span className="text-slate-600">
-                  Available in {getHeadName(headId)} (Y{year}):
+                  Available in {getHeadName(headId)} (Year {year}):
                 </span>
                 <span
                   className={`font-bold tabular-nums ${
@@ -530,7 +532,7 @@ export function ExpenseSection({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Amount (Exact ₹ INR)
+                    Amount (Indian rupees)
                   </label>
                   <input
                     type="number"
@@ -542,13 +544,13 @@ export function ExpenseSection({
                       setAmount(e.target.value);
                       setOverspendConfirmed(false);
                     }}
-                    placeholder="e.g., 45000"
+                    placeholder="For example, 45000"
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md tabular-nums"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Bill / Receipt No. or URL
+                    Bill or Receipt Number or Web Address
                   </label>
                   <input
                     type="text"
@@ -568,7 +570,7 @@ export function ExpenseSection({
                   type="text"
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  placeholder="Cheque/PFMS ref or audit note"
+                  placeholder="Payment reference or audit note"
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
                 />
               </div>
@@ -612,7 +614,7 @@ export function ExpenseSection({
                   className="px-4 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-md hover:bg-slate-800"
                 >
                   {wouldExceed && !overspendConfirmed
-                    ? 'Confirm Override & Save'
+                    ? 'Confirm Override and Save'
                     : editingExpense
                     ? 'Update Expense'
                     : 'Save Expense'}

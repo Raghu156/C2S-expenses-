@@ -1,5 +1,7 @@
 'use client';
 
+import { displayText } from '@/lib/format';
+
 import React, { useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronUp, History, Trash2 } from 'lucide-react';
 import { BUDGET_HEADS, PROJECT_YEARS } from '@/lib/constants';
@@ -104,7 +106,7 @@ export function BudgetMatrix({
                       Year {y} {isCurrent ? '★' : ''}
                     </div>
                     <div className="text-[11px] font-normal text-slate-300">
-                      FY {settings.financialYears[y]}
+                      Financial Year {settings.financialYears[y]}
                     </div>
                   </th>
                 );
@@ -112,7 +114,7 @@ export function BudgetMatrix({
               <th className="py-2.5 px-3 text-right font-semibold bg-slate-950">
                 <div>5-Year Total</div>
                 <div className="text-[11px] font-normal text-slate-300">
-                  Sanct. / Spent / Bal
+                  Sanctioned / Spent / Balance
                 </div>
               </th>
             </tr>
@@ -150,7 +152,7 @@ export function BudgetMatrix({
                         className={`py-2 px-3 text-right align-top border-l border-slate-100 tabular-nums ${status.bg}`}
                       >
                         <div className="text-[11px] text-slate-500">
-                          Eff:{' '}
+                          Effective Allocation:{' '}
                           <span className="font-semibold text-slate-800">
                             {formatCurrency(cell.effectiveAllocation, showLakhs)}
                           </span>
@@ -168,7 +170,7 @@ export function BudgetMatrix({
                             }`}
                           >
                             ({netDiv > 0 ? '+' : ''}
-                            {formatCurrency(netDiv, showLakhs)} div.)
+                            {formatCurrency(netDiv, showLakhs)} diversion)
                           </div>
                         )}
                         <div className="text-[11px] text-slate-500">
@@ -178,7 +180,7 @@ export function BudgetMatrix({
                           </span>
                         </div>
                         <div className={`text-xs mt-0.5 ${status.text}`}>
-                          Bal: {formatCurrency(cell.remaining, showLakhs)}
+                          Balance: {formatCurrency(cell.remaining, showLakhs)}
                         </div>
                         {canDivert && (
                           <button
@@ -201,7 +203,7 @@ export function BudgetMatrix({
 
                   <td className="py-2 px-3 text-right align-top border-l border-slate-200 bg-slate-50/80 tabular-nums">
                     <div className="text-[11px] text-slate-500">
-                      Sanct:{' '}
+                      Sanctioned:{' '}
                       <span className="font-semibold text-slate-900">
                         {formatCurrency(
                           ht.sanctioned + ht.additionalSanctioned,
@@ -216,7 +218,7 @@ export function BudgetMatrix({
                       </div>
                     )}
                     {ht.divertedIn !== ht.divertedOut && (
-                      <div className="text-blue-700">Eff: {formatCurrency(ht.effectiveAllocation, showLakhs)}</div>
+                      <div className="text-blue-700">Effective Allocation: {formatCurrency(ht.effectiveAllocation, showLakhs)}</div>
                     )}
                     <div className="text-[11px] text-slate-500">
                       Spent:{' '}
@@ -225,7 +227,7 @@ export function BudgetMatrix({
                       </span>
                     </div>
                     <div className={`text-xs mt-0.5 ${headStatus.text}`}>
-                      Bal: {formatCurrency(ht.remaining, showLakhs)}
+                      Balance: {formatCurrency(ht.remaining, showLakhs)}
                     </div>
                   </td>
                 </tr>
@@ -243,7 +245,7 @@ export function BudgetMatrix({
                     className="py-2.5 px-3 text-right border-l border-slate-200 tabular-nums"
                   >
                     <div className="text-[11px] text-slate-600 font-semibold">
-                      Eff: {formatCurrency(yt.effectiveAllocation, showLakhs)}
+                      Effective Allocation: {formatCurrency(yt.effectiveAllocation, showLakhs)}
                     </div>
                     <div className="text-[11px] text-slate-600 font-normal">
                       Spent: {formatCurrency(yt.spent, showLakhs)}
@@ -253,7 +255,7 @@ export function BudgetMatrix({
                         yt.remaining < 0 ? 'text-red-700' : 'text-slate-900'
                       }`}
                     >
-                      Bal: {formatCurrency(yt.remaining, showLakhs)}
+                      Balance: {formatCurrency(yt.remaining, showLakhs)}
                     </div>
                   </td>
                 );
@@ -276,7 +278,7 @@ export function BudgetMatrix({
                   Spent: {formatCurrency(summary.grandTotal.spent, showLakhs)}
                 </div>
                 <div className="text-xs text-slate-950">
-                  Bal: {formatCurrency(summary.grandTotal.remaining, showLakhs)}
+                  Balance: {formatCurrency(summary.grandTotal.remaining, showLakhs)}
                 </div>
               </td>
             </tr>
@@ -314,15 +316,15 @@ export function BudgetMatrix({
                         {formatDateDisplay(d.createdAt.slice(0, 10))}
                       </td>
                       <td className="py-1.5 px-3 font-medium text-slate-900">
-                        {getHeadName(d.headId)} - Y{d.fromYear}
+                        {getHeadName(d.headId)} - Year {d.fromYear}
                       </td>
                       <td className="py-1.5 px-3 text-slate-700">
-                        {getHeadName(d.toHeadId ?? d.headId)} - Y{d.toYear}
+                        {getHeadName(d.toHeadId ?? d.headId)} - Year {d.toYear}
                       </td>
                       <td className="py-1.5 px-3 text-right font-semibold text-blue-700 tabular-nums">
                         {formatCurrency(d.amount, showLakhs)}
                       </td>
-                      <td className="py-1.5 px-3 text-slate-600">{d.reason}</td>
+                      <td className="py-1.5 px-3 text-slate-600">{displayText(d.reason)}</td>
                       <td className="py-1.5 pl-3 text-right">
                         <button
                           type="button"

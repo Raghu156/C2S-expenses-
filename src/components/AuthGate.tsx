@@ -41,8 +41,8 @@ export function AuthGate({ user, loading, children }: AuthGateProps) {
               Unauthorized Account
             </h2>
             <p className="mt-2 text-sm text-slate-600">
-              Signed in as <span className="font-mono">{user.email}</span> (UID:{' '}
-              <span className="font-mono text-xs">{user.uid}</span>), which does not match the authorized CI UID.
+              Signed in as <span className="font-mono">{user.email}</span> (User identifier:{' '}
+              <span className="font-mono text-xs">{user.uid}</span>), which does not match the authorized Chief Investigator user identifier.
             </p>
             <button
               onClick={() => auth?.signOut()}
@@ -93,17 +93,17 @@ export function AuthGate({ user, loading, children }: AuthGateProps) {
           </div>
           <div>
             <h1 className="text-lg font-bold leading-tight">
-              C2S Expense Tracker
+              Chips to Startup Expense Tracker
             </h1>
             <p className="text-xs text-slate-500">
-              EDCSD Lab, PMEC Berhampur • CI: Dr. Raghunandan Swain • Co-CI: Dr. Dinesh Kumar Dash
+              Electronic Device, Circuit and System Design Laboratory, Parala Maharaja Engineering College, Berhampur • Chief Investigator: Doctor Raghunandan Swain • Co-Investigator: Doctor Dinesh Kumar Dash
             </p>
           </div>
         </div>
 
         <p className="mt-4 text-sm text-slate-600">
-          Sign in with your authorized CI credentials to access and manage the
-          MeitY C2S grant ledger.
+          Sign in with your authorized Chief Investigator credentials to access and manage the
+          Chips to Startup grant ledger.
         </p>
 
         {error && (

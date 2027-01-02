@@ -50,6 +50,7 @@ export interface MatrixSummary {
   totalReturned: number;
   totalReleased: number;
   availableReleasedCash: number;
+  currentYearReceived: number;
   currentYearSpent: number;
   pastYearsSpent: number;
 }
@@ -149,6 +150,12 @@ export function computeBudgetMatrix(data: C2SProjectData): MatrixSummary {
   const availableReleasedCash = totalReleased - totalSpent;
 
   const activeYear = data.settings.activeYear;
+  const startYear = Number.parseInt(data.settings.financialYears[activeYear], 10);
+  const start = startYear + '-04-01';
+  const end = (startYear + 1) + '-03-31';
+  const currentYearReceived = data.releases
+    .filter(({ date }) => date >= start && date <= end)
+    .reduce((sum, release) => sum + release.amount, 0);
   const currentYearSpent = yearTotals[activeYear].spent;
   const pastYearsSpent = PROJECT_YEARS.filter((y) => y < activeYear).reduce(
     (acc, y) => acc + yearTotals[y].spent,
@@ -171,6 +178,7 @@ export function computeBudgetMatrix(data: C2SProjectData): MatrixSummary {
     totalReturned,
     totalReleased,
     availableReleasedCash,
+    currentYearReceived,
     currentYearSpent,
     pastYearsSpent,
   };

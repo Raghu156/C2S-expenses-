@@ -1,5 +1,7 @@
 'use client';
 
+import { displayText } from '@/lib/format';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
@@ -71,7 +73,7 @@ const DASHBOARD_MENU_ITEMS: {
   { id: 'releases', label: 'Grant Releases', icon: Landmark },
   { id: 'matrix', label: 'Budget Matrix', icon: TableProperties },
   { id: 'expenses', label: 'Expense Ledger', icon: Receipt },
-  { id: 'reports', label: 'Reports & Exports', icon: FileSpreadsheet },
+  { id: 'reports', label: 'Reports and Exports', icon: FileSpreadsheet },
 ];
 
 export function Dashboard() {
@@ -298,7 +300,7 @@ export function Dashboard() {
             fromYear: payload.fromYear,
             toYear,
             amount: remaining,
-            reason: `Unspent Y${payload.fromYear} balance returned to MeitY & carried forward to Y${toYear} for combined release`,
+            reason: `Unspent Year ${payload.fromYear} balance returned to Ministry of Electronics and Information Technology and carried forward to Year ${toYear} for combined release`,
             createdAt: now,
           });
         }
@@ -336,27 +338,27 @@ export function Dashboard() {
     <div className="min-h-screen bg-slate-50 flex flex-col">
       {/* Top Header */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="w-full px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                C2S Expense Tracker
+                Chips to Startup Expense Tracker
               </h1>
               <span
                 className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200"
-                title="Base Sanctioned Outlay ₹65.19L + Additional Manpower Approval ₹4.35L = ₹69.54L"
+                title="Base Sanctioned Outlay ₹65.19 lakh + Additional Manpower Approval ₹4.35 lakh = ₹69.54 lakh"
               >
-                MeitY Grant ₹65.19L + ₹4.35L
+                Ministry of Electronics and Information Technology Grant ₹65.19 lakh + ₹4.35 lakh
               </span>
             </div>
             <p className="text-xs text-slate-600">
-              {data.settings.labName} • CI:{' '}
+              {displayText(data.settings.labName)}<br />Chief Investigator:{' '}
               <strong className="font-semibold text-slate-800">
-                {data.settings.principalInvestigator}
+                {displayText(data.settings.principalInvestigator)}
               </strong>{' '}
-              • Co-CI:{' '}
+              • Co-Investigator:{' '}
               <strong className="font-semibold text-slate-800">
-                {data.settings.coInvestigator}
+                {displayText(data.settings.coInvestigator)}
               </strong>
             </p>
           </div>
@@ -371,8 +373,8 @@ export function Dashboard() {
               }`}
               title={
                 isFirebaseConfigured
-                  ? 'Synced with Firebase Firestore'
-                  : 'Firebase env not configured — saving in browser localStorage'
+                  ? 'Synchronized with Firebase Firestore'
+                  : 'Firebase settings are missing. Saving in browser storage.'
               }
             >
               {isFirebaseConfigured ? (
@@ -383,12 +385,12 @@ export function Dashboard() {
               {saving
                 ? 'Saving...'
                 : isFirebaseConfigured
-                ? 'Cloud Sync'
+                ? 'Cloud Synchronization'
                 : 'Local Mode'}
             </div>
 
             {/* Active Year Selector */}
-            <div className="inline-flex items-center border border-slate-300 rounded-md bg-white overflow-hidden">
+            <div className="inline-flex max-w-full items-center border border-slate-300 rounded-md bg-white overflow-hidden">
               <span className="px-2 py-1 text-[11px] font-semibold text-slate-500 bg-slate-50 border-r border-slate-300">
                 Active
               </span>
@@ -397,11 +399,11 @@ export function Dashboard() {
                 onChange={(e) =>
                   handleActiveYearChange(Number(e.target.value) as ProjectYear)
                 }
-                className="px-2 py-1 text-xs font-semibold text-slate-800 bg-white focus:outline-none"
+                className="min-w-0 px-2 py-1 text-xs font-semibold text-slate-800 bg-white focus:outline-none"
               >
                 {PROJECT_YEARS.map((y) => (
                   <option key={y} value={y}>
-                    Y{y} ({data.settings.financialYears[y]})
+                    Year {y} ({displayText(data.settings.financialYears[y])})
                   </option>
                 ))}
               </select>
@@ -412,12 +414,12 @@ export function Dashboard() {
               type="button"
               onClick={() => setShowLakhs((v) => !v)}
               className="px-2.5 py-1 text-xs font-semibold border border-slate-300 rounded-md bg-white text-slate-800 hover:bg-slate-50"
-              title="Toggle currency display between exact INR and Lakhs"
+              title="Toggle currency display between Indian rupees and lakhs"
             >
-              Unit: {showLakhs ? 'Lakhs (L)' : '₹ INR'}
+              Unit: {showLakhs ? 'Lakhs' : 'Indian rupees'}
             </button>
 
-            {/* Settings & Backup */}
+            {/* Settings and Backup */}
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
@@ -443,15 +445,15 @@ export function Dashboard() {
       </header>
 
       {/* Main 20:80 Two-Panel Workspace */}
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1">
+      <main className="w-full px-4 sm:px-6 py-5 flex-1">
         {!dataLoaded && isFirebaseConfigured ? (
           <div className="py-12 text-center text-sm text-slate-500">
             Loading grant ledger from Firestore...
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-5 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-[clamp(12rem,18vw,15rem)_minmax(0,1fr)] gap-5 items-start">
             {/* Left Panel (20%): Navigation Menu */}
-            <aside className="md:col-span-1 bg-white border border-slate-200 rounded-lg shadow-xs p-2 md:sticky md:top-20">
+            <aside className="bg-white border border-slate-200 rounded-lg shadow-xs p-2 md:sticky md:top-20">
               <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Menu
               </div>
@@ -483,7 +485,7 @@ export function Dashboard() {
             </aside>
 
             {/* Right Panel (80%): Active Section Details */}
-            <div className="md:col-span-4 min-w-0 space-y-5">
+            <div className="min-w-0 space-y-5">
               {activeMenu === 'fund_status' && (
                 <SummaryCards
                   summary={summary}
@@ -604,7 +606,7 @@ export function Dashboard() {
               className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-white text-slate-900 rounded hover:bg-slate-100"
             >
               <FileText className="w-3 h-3" />
-              Download Expense Voucher PDF
+              Download Expense Voucher
             </button>
             <button
               type="button"
@@ -616,7 +618,7 @@ export function Dashboard() {
               className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-emerald-600 text-white rounded hover:bg-emerald-500"
             >
               <FileText className="w-3 h-3" />
-              Download Updated SoE PDF
+              Download Updated Statement of Expenditure
             </button>
           </div>
         </div>
