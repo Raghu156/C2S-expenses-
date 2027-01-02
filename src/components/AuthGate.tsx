@@ -96,7 +96,7 @@ export function AuthGate({ user, loading, children }: AuthGateProps) {
               Chips to Startup Expense Tracker
             </h1>
             <p className="text-xs text-slate-500">
-              Electronic Device, Circuit and System Design Laboratory, Parala Maharaja Engineering College, Berhampur • Chief Investigator: Doctor Raghunandan Swain • Co-Investigator: Doctor Dinesh Kumar Dash
+              Electronic Device, Circuit and System Design Laboratory, Parala Maharaja Engineering College, Berhampur • Chief Investigator: Dr. Raghunandan Swain • Co-Investigator: Dr. Dinesh Kumar Dash
             </p>
           </div>
         </div>

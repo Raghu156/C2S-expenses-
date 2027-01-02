@@ -62,7 +62,7 @@ export function displayText(value = ''): string {
     .replace(/ & /g, ' and ')
     .replace(/\bEDCSD Lab\b/g, 'Electronic Device, Circuit and System Design Laboratory')
     .replace(/\bPMEC\b/g, 'Parala Maharaja Engineering College')
-    .replace(/\bDr\. /g, 'Doctor ')
+    .replace(/\bDoctor /g, 'Dr. ')
     .replace(/\bPvt\.? Ltd\.?/gi, 'Private Limited')
     .replace(/\bLtd\./g, 'Limited')
     .replace(/\bp\. /g, 'page ')

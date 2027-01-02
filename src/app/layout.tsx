@@ -4,7 +4,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Chips to Startup Expense Tracker — Electronic Device, Circuit and System Design Laboratory, Parala Maharaja Engineering College, Berhampur',
   description:
-    'Chips to Startup Grant and Expense Tracker for Electronic Device, Circuit and System Design Laboratory, Parala Maharaja Engineering College, Berhampur (CI: Doctor Raghunandan Swain, Co-Investigator: Doctor Dinesh Kumar Dash)',
+    'Chips to Startup Grant and Expense Tracker for Electronic Device, Circuit and System Design Laboratory, Parala Maharaja Engineering College, Berhampur (CI: Dr. Raghunandan Swain, Co-Investigator: Dr. Dinesh Kumar Dash)',
 };
 
 export default function RootLayout({
