@@ -75,7 +75,6 @@ export interface ProjectSettings {
 }
 
 export interface C2SProjectData {
-  sanctionsThrough090?: boolean;
   cashBookThrough20261210?: boolean;
   settings: ProjectSettings;
   releases: GrantRelease[];

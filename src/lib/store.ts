@@ -75,28 +75,7 @@ export function normalizeProjectData(
   function regroup<T extends number>(year: T): T {
     return (legacy ? Math.max(1, year - 1) : year) as T;
   }
-  // Apply sanction classifications once to matching cash-book entries.
-  const previousHeads: Record<string, string> = {
-    "cb-21-S-090": "consumable_stores",
-    "cb-21-S-086": "consumable_stores",
-    "cb-20-S-083A": "capital_equipment",
-    "cb-18-S-076": "consumable_stores",
-    "cb-16-S-068": "consumable_stores",
-    "cb-14-S-059": "consumable_stores",
-    "cb-10-row-3": "travel_training",
-    "cb-9-row-4": "consumable_stores"
-  };
-  const expenses = (Array.isArray(partial.expenses) ? partial.expenses : []).map(expandName).map(e => {
-    if (partial.sanctionsThrough090 || previousHeads[e.id] !== e.headId) return e;
-    const row = cashBookExpenses.find(r => r.id === e.id);
-    if (!row || row.amount !== e.amount || row.date !== e.date || row.purpose !== e.purpose) return e;
-    return {
-      ...e,
-      headId: row.headId,
-      ...(e.receiptRef && row.receiptRef?.startsWith(e.receiptRef + ', S-')
-        ? { receiptRef: row.receiptRef } : {}),
-    };
-  });
+  const expenses = Array.isArray(partial.expenses) ? partial.expenses.map(expandName) : [];
   const returns = Array.isArray(partial.returns) ? partial.returns.map(expandName) : [];
   // Only upgrade the previous seeded ledger. Preserve subsequent edits and deletions.
   const upgrade = !partial.cashBookThrough20261210 &&
@@ -112,7 +91,6 @@ export function normalizeProjectData(
     )));
   }
   return {
-    sanctionsThrough090: true,
     cashBookThrough20261210: !!(upgrade || partial.cashBookThrough20261210),
     settings: {
       ...INITIAL_PROJECT_DATA.settings,

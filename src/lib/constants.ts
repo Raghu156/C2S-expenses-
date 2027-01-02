@@ -792,7 +792,6 @@ export const DEFAULT_EXPENSES: Expense[] = [
 ];
 
 export const INITIAL_PROJECT_DATA: C2SProjectData = {
-  sanctionsThrough090: true,
   cashBookThrough20261210: true,
   settings: DEFAULT_SETTINGS,
   releases: DEFAULT_RELEASES,
